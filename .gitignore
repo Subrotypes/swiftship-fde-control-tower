@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.vite/
+
+# Vercel / Env
+.vercel/
+.env
+.env.local
+.env*.local
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2027 @@
+[
+  {
+    "event_id": "EVT-ORD-1001-1",
+    "order_id": "ORD-1001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "12/18/2026 15:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1001-2",
+    "order_id": "ORD-1001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "20-Dec-2026 10:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Linehaul hub arrival"
+  },
+  {
+    "event_id": "EVT-ORD-1001-3",
+    "order_id": "ORD-1001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "Dec 22, 2026 02:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Carrier missed linehaul dispatch window"
+  },
+  {
+    "event_id": "EVT-ORD-1001-4",
+    "order_id": "ORD-1001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/26 11:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Loaded on final-mile truck"
+  },
+  {
+    "event_id": "EVT-ORD-1001-5",
+    "order_id": "ORD-1001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "2026-12-26T16:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered past SLA deadline"
+  },
+  {
+    "event_id": "EVT-ORD-1002-1",
+    "order_id": "ORD-1002",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "14-Dec-2026 13:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1002-2",
+    "order_id": "ORD-1002",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "Dec 15, 2026 09:00 PM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1002-3",
+    "order_id": "ORD-1002",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/18 04:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1002-4",
+    "order_id": "ORD-1002",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-18T08:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1003-1",
+    "order_id": "ORD-1003",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "Dec 08, 2026 07:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1003-2",
+    "order_id": "ORD-1003",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026/12/09 15:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1003-3",
+    "order_id": "ORD-1003",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-12T12:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1003-4",
+    "order_id": "ORD-1003",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-12T21:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1004-4",
+    "order_id": "ORD-1004",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "12/12/2026 21:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1004-3",
+    "order_id": "ORD-1004",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-12T22:30:00+05:30",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1004-2",
+    "order_id": "ORD-1004",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-09T21:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1004-1",
+    "order_id": "ORD-1004",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026/12/08 13:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1004-4",
+    "order_id": "ORD-1004",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "12/12/2026 21:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1005-1",
+    "order_id": "ORD-1005",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-20T12:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1005-2",
+    "order_id": "ORD-1005",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-22T13:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Arrived at regional hub"
+  },
+  {
+    "event_id": "EVT-ORD-1005-3",
+    "order_id": "ORD-1005",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "12/26/2026 14:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Held at carrier sort hub past promised window"
+  },
+  {
+    "event_id": "EVT-ORD-1006-1",
+    "order_id": "ORD-1006",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-09T06:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1006-2",
+    "order_id": "ORD-1006",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/10/2026 09:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1006-3",
+    "order_id": "ORD-1006",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "12-Dec-2026 03:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1006-4",
+    "order_id": "ORD-1006",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 12, 2026 07:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1007-1",
+    "order_id": "ORD-1007",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "12/23/2026 12:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1007-2",
+    "order_id": "ORD-1007",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "24-Dec-2026 10:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Entered carrier hub"
+  },
+  {
+    "event_id": "EVT-ORD-1007-3",
+    "order_id": "ORD-1007",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "Dec 26, 2026 04:15 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "No outbound scan after hub arrival (>48h silence)"
+  },
+  {
+    "event_id": "EVT-ORD-1008-1",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "18-Dec-2026 15:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1008-2",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "Dec 20, 2026 10:00 AM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Linehaul hub arrival"
+  },
+  {
+    "event_id": "EVT-ORD-1008-3",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026/12/22 06:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Carrier missed linehaul dispatch window"
+  },
+  {
+    "event_id": "EVT-ORD-1008-4",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-23T17:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Loaded on final-mile truck"
+  },
+  {
+    "event_id": "EVT-ORD-1008-5",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "2026-12-24T03:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered past SLA deadline"
+  },
+  {
+    "event_id": "EVT-ORD-1008-1",
+    "order_id": "ORD-1008",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "18-Dec-2026 15:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1009-4",
+    "order_id": "ORD-1009",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-14T03:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1009-3",
+    "order_id": "ORD-1009",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-13T18:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1009-2",
+    "order_id": "ORD-1009",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026/12/11 03:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1009-1",
+    "order_id": "ORD-1009",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "Dec 09, 2026 07:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1010-1",
+    "order_id": "ORD-1010",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026/12/10 01:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1010-2",
+    "order_id": "ORD-1010",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026-12-11T09:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1010-3",
+    "order_id": "ORD-1010",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-14T04:30:00+05:30",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1010-4",
+    "order_id": "ORD-1010",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "12/14/2026 03:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1011-1",
+    "order_id": "ORD-1011",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-19T08:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1011-2",
+    "order_id": "ORD-1011",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T21:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1011-3",
+    "order_id": "ORD-1011",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/22/2026 05:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1011-4",
+    "order_id": "ORD-1011",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "22-Dec-2026 09:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1012-1",
+    "order_id": "ORD-1012",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-10T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1012-2",
+    "order_id": "ORD-1012",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "12/11/2026 21:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1012-3",
+    "order_id": "ORD-1012",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "14-Dec-2026 21:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1012-4",
+    "order_id": "ORD-1012",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "Dec 15, 2026 01:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1012-1",
+    "order_id": "ORD-1012",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-10T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1013-1",
+    "order_id": "ORD-1013",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "12/10/2026 19:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1013-2",
+    "order_id": "ORD-1013",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12-Dec-2026 03:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1013-3",
+    "order_id": "ORD-1013",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "Dec 14, 2026 02:00 AM",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1013-4",
+    "order_id": "ORD-1013",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026/12/14 06:00:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1014-1",
+    "order_id": "ORD-1014",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "11-Dec-2026 01:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1014-2",
+    "order_id": "ORD-1014",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "Dec 12, 2026 09:00 AM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1014-3",
+    "order_id": "ORD-1014",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/14 07:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1014-4",
+    "order_id": "ORD-1014",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-14T11:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1015-1",
+    "order_id": "ORD-1015",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "Dec 20, 2026 08:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1015-2",
+    "order_id": "ORD-1015",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026/12/21 06:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Entered carrier hub"
+  },
+  {
+    "event_id": "EVT-ORD-1015-3",
+    "order_id": "ORD-1015",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026-12-26T12:15:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "No outbound scan after hub arrival (>48h silence)"
+  },
+  {
+    "event_id": "EVT-ORD-1016-1",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/18 15:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1016-2",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T10:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "Linehaul hub arrival"
+  },
+  {
+    "event_id": "EVT-ORD-1016-3",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026-12-22T11:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Carrier missed linehaul dispatch window"
+  },
+  {
+    "event_id": "EVT-ORD-1016-4",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/23/2026 17:00",
+    "location": "Local Delivery Depot",
+    "notes": "Loaded on final-mile truck"
+  },
+  {
+    "event_id": "EVT-ORD-1016-5",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "23-Dec-2026 22:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered past SLA deadline"
+  },
+  {
+    "event_id": "EVT-ORD-1016-1",
+    "order_id": "ORD-1016",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/18 15:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1017-4",
+    "order_id": "ORD-1017",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "16-Dec-2026 02:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1017-3",
+    "order_id": "ORD-1017",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "12/15/2026 22:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1017-2",
+    "order_id": "ORD-1017",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-13T08:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1017-1",
+    "order_id": "ORD-1017",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-11T19:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1018-1",
+    "order_id": "ORD-1018",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-12T06:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1018-2",
+    "order_id": "ORD-1018",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/13/2026 09:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1018-3",
+    "order_id": "ORD-1018",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "16-Dec-2026 03:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1018-4",
+    "order_id": "ORD-1018",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 16, 2026 07:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1019-1",
+    "order_id": "ORD-1019",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "12/19/2026 08:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1019-2",
+    "order_id": "ORD-1019",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "21-Dec-2026 04:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Arrived at regional hub"
+  },
+  {
+    "event_id": "EVT-ORD-1019-3",
+    "order_id": "ORD-1019",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "Dec 29, 2026 06:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Held at carrier sort hub past promised window"
+  },
+  {
+    "event_id": "EVT-ORD-1020-1",
+    "order_id": "ORD-1020",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "12-Dec-2026 13:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1020-2",
+    "order_id": "ORD-1020",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "Dec 13, 2026 09:00 PM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1020-3",
+    "order_id": "ORD-1020",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/16 13:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1020-4",
+    "order_id": "ORD-1020",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-16T17:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1020-1",
+    "order_id": "ORD-1020",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "12-Dec-2026 13:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1021-1",
+    "order_id": "ORD-1021",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "Dec 12, 2026 07:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1021-2",
+    "order_id": "ORD-1021",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026/12/14 03:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1021-3",
+    "order_id": "ORD-1021",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-15T18:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1021-4",
+    "order_id": "ORD-1021",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-16T03:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1022-1",
+    "order_id": "ORD-1022",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/20 03:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1022-2",
+    "order_id": "ORD-1022",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-21T22:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "Linehaul hub arrival"
+  },
+  {
+    "event_id": "EVT-ORD-1022-3",
+    "order_id": "ORD-1022",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026-12-23T23:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Carrier missed linehaul dispatch window"
+  },
+  {
+    "event_id": "EVT-ORD-1022-4",
+    "order_id": "ORD-1022",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/26/2026 09:00",
+    "location": "Local Delivery Depot",
+    "notes": "Loaded on final-mile truck"
+  },
+  {
+    "event_id": "EVT-ORD-1022-5",
+    "order_id": "ORD-1022",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "26-Dec-2026 14:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered past SLA deadline"
+  },
+  {
+    "event_id": "EVT-ORD-1023-1",
+    "order_id": "ORD-1023",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-13T07:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1023-2",
+    "order_id": "ORD-1023",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-14T20:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1023-3",
+    "order_id": "ORD-1023",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "12/17/2026 04:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1023-4",
+    "order_id": "ORD-1023",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "17-Dec-2026 08:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1024-1",
+    "order_id": "ORD-1024",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-13T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1024-2",
+    "order_id": "ORD-1024",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/14/2026 21:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1024-3",
+    "order_id": "ORD-1024",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "17-Dec-2026 21:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1024-4",
+    "order_id": "ORD-1024",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 18, 2026 01:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1024-1",
+    "order_id": "ORD-1024",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-13T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1025-1",
+    "order_id": "ORD-1025",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "12/13/2026 19:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1025-2",
+    "order_id": "ORD-1025",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "15-Dec-2026 03:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1025-3",
+    "order_id": "ORD-1025",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "Dec 17, 2026 02:00 AM",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1025-4",
+    "order_id": "ORD-1025",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026/12/17 06:00:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1026-4",
+    "order_id": "ORD-1026",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "2026-12-18T11:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1026-3",
+    "order_id": "ORD-1026",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/18 07:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1026-2",
+    "order_id": "ORD-1026",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "Dec 15, 2026 09:00 AM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1026-1",
+    "order_id": "ORD-1026",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "14-Dec-2026 01:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1027-1",
+    "order_id": "ORD-1027",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "Dec 14, 2026 07:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1027-2",
+    "order_id": "ORD-1027",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026/12/15 15:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1027-3",
+    "order_id": "ORD-1027",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-18T12:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1027-4",
+    "order_id": "ORD-1027",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-18T21:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1028-1",
+    "order_id": "ORD-1028",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/19 14:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1028-2",
+    "order_id": "ORD-1028",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T12:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "Entered carrier hub"
+  },
+  {
+    "event_id": "EVT-ORD-1028-3",
+    "order_id": "ORD-1028",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026-12-26T18:45:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "No outbound scan after hub arrival (>48h silence)"
+  },
+  {
+    "event_id": "EVT-ORD-1028-1",
+    "order_id": "ORD-1028",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/19 14:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1029-1",
+    "order_id": "ORD-1029",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-14T19:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1029-2",
+    "order_id": "ORD-1029",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-16T08:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1029-3",
+    "order_id": "ORD-1029",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "12/17/2026 22:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1029-4",
+    "order_id": "ORD-1029",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "18-Dec-2026 02:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1030-1",
+    "order_id": "ORD-1030",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-15T06:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1030-2",
+    "order_id": "ORD-1030",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/16/2026 09:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1030-3",
+    "order_id": "ORD-1030",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "19-Dec-2026 03:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1030-4",
+    "order_id": "ORD-1030",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 19, 2026 07:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1031-1",
+    "order_id": "ORD-1031",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "12/20/2026 09:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1031-2",
+    "order_id": "ORD-1031",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "22-Dec-2026 04:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Linehaul hub arrival"
+  },
+  {
+    "event_id": "EVT-ORD-1031-3",
+    "order_id": "ORD-1031",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "Dec 24, 2026 12:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Carrier missed linehaul dispatch window"
+  },
+  {
+    "event_id": "EVT-ORD-1031-4",
+    "order_id": "ORD-1031",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/27 05:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Loaded on final-mile truck"
+  },
+  {
+    "event_id": "EVT-ORD-1031-5",
+    "order_id": "ORD-1031",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "2026-12-27T10:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered past SLA deadline"
+  },
+  {
+    "event_id": "EVT-ORD-1032-1",
+    "order_id": "ORD-1032",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "15-Dec-2026 13:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1032-2",
+    "order_id": "ORD-1032",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "Dec 16, 2026 09:00 PM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1032-3",
+    "order_id": "ORD-1032",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/19 13:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1032-4",
+    "order_id": "ORD-1032",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-19T17:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1032-1",
+    "order_id": "ORD-1032",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "15-Dec-2026 13:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1033-4",
+    "order_id": "ORD-1033",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-20T03:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1033-3",
+    "order_id": "ORD-1033",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-19T18:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1033-2",
+    "order_id": "ORD-1033",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026/12/17 03:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1033-1",
+    "order_id": "ORD-1033",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "Dec 15, 2026 07:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1034-1",
+    "order_id": "ORD-1034",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026/12/19 02:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1034-2",
+    "order_id": "ORD-1034",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T00:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "Entered carrier hub"
+  },
+  {
+    "event_id": "EVT-ORD-1034-3",
+    "order_id": "ORD-1034",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026-12-27T00:45:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "No outbound scan after hub arrival (>48h silence)"
+  },
+  {
+    "event_id": "EVT-ORD-1035-1",
+    "order_id": "ORD-1035",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-16T07:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1035-2",
+    "order_id": "ORD-1035",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-17T20:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1035-3",
+    "order_id": "ORD-1035",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "12/19/2026 04:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1035-4",
+    "order_id": "ORD-1035",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "19-Dec-2026 08:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1036-1",
+    "order_id": "ORD-1036",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-16T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1036-2",
+    "order_id": "ORD-1036",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/17/2026 21:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1036-3",
+    "order_id": "ORD-1036",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "20-Dec-2026 21:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1036-4",
+    "order_id": "ORD-1036",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 21, 2026 01:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1036-1",
+    "order_id": "ORD-1036",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-16T18:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1037-1",
+    "order_id": "ORD-1037",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "12/16/2026 19:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1037-2",
+    "order_id": "ORD-1037",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "18-Dec-2026 03:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1037-3",
+    "order_id": "ORD-1037",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "Dec 21, 2026 02:00 AM",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1037-4",
+    "order_id": "ORD-1037",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026/12/21 06:00:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1038-1",
+    "order_id": "ORD-1038",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "17-Dec-2026 01:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1038-2",
+    "order_id": "ORD-1038",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "Dec 18, 2026 09:00 AM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1038-3",
+    "order_id": "ORD-1038",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026/12/20 07:00:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1038-4",
+    "order_id": "ORD-1038",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-20T11:00:00Z",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1039-1",
+    "order_id": "ORD-1039",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "Dec 20, 2026 08:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1039-2",
+    "order_id": "ORD-1039",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026/12/21 16:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1039-3",
+    "order_id": "ORD-1039",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-23T13:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1039-4",
+    "order_id": "ORD-1039",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "2026-12-23T22:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1040-1",
+    "order_id": "ORD-1040",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026/12/17 13:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1040-2",
+    "order_id": "ORD-1040",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026-12-18T21:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1040-3",
+    "order_id": "ORD-1040",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-21T22:30:00+05:30",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1040-4",
+    "order_id": "ORD-1040",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "12/21/2026 21:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1040-1",
+    "order_id": "ORD-1040",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026/12/17 13:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1041-1",
+    "order_id": "ORD-1041",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-18T20:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1041-2",
+    "order_id": "ORD-1041",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T09:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1041-3",
+    "order_id": "ORD-1041",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/21/2026 23:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1041-4",
+    "order_id": "ORD-1041",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "22-Dec-2026 03:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1042-4",
+    "order_id": "ORD-1042",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "Dec 21, 2026 07:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1042-3",
+    "order_id": "ORD-1042",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "21-Dec-2026 03:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1042-2",
+    "order_id": "ORD-1042",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "12/19/2026 09:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1042-1",
+    "order_id": "ORD-1042",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-18T06:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1043-1",
+    "order_id": "ORD-1043",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "12/18/2026 07:00",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1043-2",
+    "order_id": "ORD-1043",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "19-Dec-2026 15:00",
+    "location": "Memphis Air Hub, TN",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1043-3",
+    "order_id": "ORD-1043",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "Dec 22, 2026 08:00 AM",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1043-4",
+    "order_id": "ORD-1043",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026/12/22 12:00:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1044-1",
+    "order_id": "ORD-1044",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "19-Dec-2026 14:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1044-2",
+    "order_id": "ORD-1044",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "Dec 21, 2026 10:00 AM",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Arrived at regional hub"
+  },
+  {
+    "event_id": "EVT-ORD-1044-3",
+    "order_id": "ORD-1044",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delayed",
+    "timestamp": "2026/12/29 18:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Held at carrier sort hub past promised window"
+  },
+  {
+    "event_id": "EVT-ORD-1044-1",
+    "order_id": "ORD-1044",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "19-Dec-2026 14:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1045-1",
+    "order_id": "ORD-1045",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "Dec 18, 2026 07:00 PM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1045-2",
+    "order_id": "ORD-1045",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026/12/20 03:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1045-3",
+    "order_id": "ORD-1045",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-22T18:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1045-4",
+    "order_id": "ORD-1045",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-23T03:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1046-1",
+    "order_id": "ORD-1046",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026/12/19 01:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1046-2",
+    "order_id": "ORD-1046",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T09:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1046-3",
+    "order_id": "ORD-1046",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-22T04:30:00+05:30",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1046-4",
+    "order_id": "ORD-1046",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "12/22/2026 03:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1047-1",
+    "order_id": "ORD-1047",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-19T07:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1047-2",
+    "order_id": "ORD-1047",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-20T20:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1047-3",
+    "order_id": "ORD-1047",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/23/2026 04:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1047-4",
+    "order_id": "ORD-1047",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "23-Dec-2026 08:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1049-1",
+    "order_id": "ORD-1049",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026-12-20T00:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Picked up despite ERP cancellation notice"
+  },
+  {
+    "event_id": "EVT-ORD-1049-2",
+    "order_id": "ORD-1049",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "12/21/2026 15:00",
+    "location": "Customer Dock",
+    "notes": "POD signed at customer receiving dock"
+  },
+  {
+    "event_id": "EVT-ORD-1050-1",
+    "order_id": "ORD-1050",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "12/22/2026 07:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "Late origin scan received"
+  },
+  {
+    "event_id": "EVT-ORD-1050-2",
+    "order_id": "ORD-1050",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "22-Dec-2026 15:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Linehaul scan"
+  },
+  {
+    "event_id": "EVT-ORD-1050-3",
+    "order_id": "ORD-1050",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "Dec 20, 2026 03:00 AM",
+    "location": "Customer Dock",
+    "notes": "Clock skew or misrouted POD timestamp before pickup"
+  },
+  {
+    "event_id": "EVT-ORD-1051-1",
+    "order_id": "ORD-1051",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "Dec 20, 2026 07:00 AM",
+    "location": "Memphis Air Hub, TN",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1051-2",
+    "order_id": "ORD-1051",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026/12/21 15:00:00",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1051-3",
+    "order_id": "ORD-1051",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-24T12:00:00Z",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1051-4",
+    "order_id": "ORD-1051",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "2026-12-24T21:30:00+05:30",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1052-1",
+    "order_id": "ORD-1052",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026/12/20 13:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1052-2",
+    "order_id": "ORD-1052",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "InTransit",
+    "timestamp": "2026-12-21T21:00:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1052-3",
+    "order_id": "ORD-1052",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "OutForDelivery",
+    "timestamp": "2026-12-23T22:30:00+05:30",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1052-4",
+    "order_id": "ORD-1052",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "12/23/2026 21:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1052-1",
+    "order_id": "ORD-1052",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "2026/12/20 13:00:00",
+    "location": "Oakland Port Depot, CA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1053-1",
+    "order_id": "ORD-1053",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-20T19:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1053-2",
+    "order_id": "ORD-1053",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-22T08:30:00+05:30",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1053-3",
+    "order_id": "ORD-1053",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "OutForDelivery",
+    "timestamp": "12/24/2026 22:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1053-4",
+    "order_id": "ORD-1053",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "Delivered",
+    "timestamp": "25-Dec-2026 02:00",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORD-1054-1",
+    "order_id": "ORD-1054",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "PickedUp",
+    "timestamp": "2026-12-21T06:30:00+05:30",
+    "location": "Newark Hub, NJ",
+    "notes": "Origin scan completed"
+  },
+  {
+    "event_id": "EVT-ORD-1054-2",
+    "order_id": "ORD-1054",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "12/22/2026 09:00",
+    "location": "Dallas Gateway, TX",
+    "notes": "In transit via scheduled linehaul"
+  },
+  {
+    "event_id": "EVT-ORD-1054-3",
+    "order_id": "ORD-1054",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "OutForDelivery",
+    "timestamp": "25-Dec-2026 03:00",
+    "location": "Local Delivery Depot",
+    "notes": "Out for scheduled delivery"
+  },
+  {
+    "event_id": "EVT-ORD-1054-4",
+    "order_id": "ORD-1054",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "Delivered",
+    "timestamp": "Dec 25, 2026 07:00 AM",
+    "location": "Customer Receiving Dock",
+    "notes": "Delivered on time"
+  },
+  {
+    "event_id": "EVT-ORPHAN-9001-1",
+    "order_id": "ORD-9001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "PickedUp",
+    "timestamp": "2026-12-24T10:15:00Z",
+    "location": "Newark Hub, NJ",
+    "notes": "Unregistered shipment label scanned at dock"
+  },
+  {
+    "event_id": "EVT-ORPHAN-9001-2",
+    "order_id": "ORD-9001",
+    "carrier_code": "VELOCE_EXPRESS",
+    "status": "InTransit",
+    "timestamp": "2026-12-25T16:40:00Z",
+    "location": "Chicago Sort Facility, IL",
+    "notes": "Unmatched ERP order reference"
+  },
+  {
+    "event_id": "EVT-ORPHAN-9002-1",
+    "order_id": "ORD-9002",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "PickedUp",
+    "timestamp": "12/26/2026 09:30",
+    "location": "Dallas Gateway, TX",
+    "notes": "Manual airbill missing from ERP export"
+  },
+  {
+    "event_id": "EVT-ORPHAN-9002-2",
+    "order_id": "ORD-9002",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Delivered",
+    "timestamp": "2026-12-28T15:20:00Z",
+    "location": "Austin Dock",
+    "notes": "Delivered without ERP order entry"
+  },
+  {
+    "event_id": "",
+    "order_id": "ORD-1020",
+    "carrier_code": "APEX_FREIGHT",
+    "status": "InTransit",
+    "timestamp": "2026-12-24T11:00:00Z",
+    "location": "Atlanta Linehaul, GA",
+    "notes": "Webhook arrived without event_id"
+  },
+  {
+    "event_id": "EVT-BAD-STATUS-99",
+    "order_id": "ORD-1023",
+    "carrier_code": "SWIFTLINE_CARGO",
+    "status": "Teleported",
+    "timestamp": "2026-12-24T14:00:00Z",
+    "location": "Unknown",
+    "notes": "Corrupt status code from legacy webhook mapper"
+  }
+]

@@ -1,0 +1,113 @@
+"""Tests for Part C (diagnoses, emails, grounding guard) and FastAPI endpoints."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+import main as backend_main
+from swiftship.diagnose import build_diagnosis_and_emails
+from swiftship.grounding import verify_text_grounding
+
+
+def test_part_c_diagnoses_and_emails_grounded(temp_db):
+    _, conn = temp_db
+    diag = build_diagnosis_and_emails(conn)
+    assert len(diag["top_3_diagnoses"]) == 3
+
+    for item in diag["top_3_diagnoses"]:
+        assert item["order_id"] in item["root_cause"]
+        assert "$" in item["root_cause"]
+        assert item["engine_meta"]["grounding"]["passed"] is True
+
+    carrier_email = diag["emails"]["carrier_dispute"]
+    customer_email = diag["emails"]["customer_update"]
+    assert carrier_email["grounding"]["passed"] is True
+    assert customer_email["grounding"]["passed"] is True
+    assert "$" in carrier_email["body"] and "$" in customer_email["body"]
+
+
+def test_grounding_checker_catches_hallucinated_id_and_dollar(temp_db):
+    _, conn = temp_db
+    hallucinated = "Order ORD-999999 was overcharged $88,888.88 on invoice INV-999999."
+    check = verify_text_grounding(hallucinated, conn)
+    assert check["passed"] is False
+    assert "ORD-999999" in check["mismatched_ids"]
+    assert "INV-999999" in check["mismatched_ids"]
+    assert 88888.88 in check["mismatched_amounts_usd"]
+
+
+def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
+    test_db = tmp_path / "api_test.db"
+    monkeypatch.setenv("SWIFTSHIP_DB_PATH", str(test_db))
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
+
+    # Refresh module-level DEFAULT_DB_PATH reference via swiftship.db
+    import swiftship.db as db_mod
+    monkeypatch.setattr(db_mod, "DEFAULT_DB_PATH", test_db)
+
+    client = TestClient(backend_main.app)
+
+    # 1. Health & Dashboard
+    r_health = client.get("/api/health")
+    assert r_health.status_code == 200
+    assert r_health.json()["orders"] >= 50
+
+    r_dash = client.get("/api/dashboard")
+    assert r_dash.status_code == 200
+    dash = r_dash.json()
+    assert len(dash["exceptions"]) > 0
+    assert len(dash["quarantine"]) >= 9
+
+    # 2. Filters work cleanly
+    r_filt = client.get("/api/dashboard", params={"carrier": "APEX_FREIGHT", "exception_type": "Billing overcharge"})
+    assert r_filt.status_code == 200
+    for exc in r_filt.json()["exceptions"]:
+        assert exc["carrier_code"] == "APEX_FREIGHT"
+        assert exc["exception_type"] == "Billing overcharge"
+
+    # 3. Side-by-side detail
+    first_exc_id = dash["exceptions"][0]["exception_id"]
+    r_det = client.get(f"/api/exceptions/{first_exc_id}")
+    assert r_det.status_code == 200
+    detail = r_det.json()
+    assert "erp_record" in detail and "tracking_records" in detail and "invoice_records" in detail
+
+    # 4. Stretch #4: Ops action -> Audit log
+    r_act = client.post(
+        f"/api/exceptions/{first_exc_id}/action",
+        json={"action": "Approve Dispute", "actor": "QA Reviewer", "note": "Verified rate variance"},
+    )
+    assert r_act.status_code == 200
+    assert r_act.json()["resolution_status"] == "dispute_approved"
+
+    # 5. Stretch #2: Simulate Dirty Feed (including renamed columns)
+    r_sim = client.post("/api/simulate-dirty-feed")
+    assert r_sim.status_code == 200
+    sim = r_sim.json()
+    assert len(sim["ingest_stats"]["schema_mappings"]) > 0
+    assert sim["ingest_stats"]["tracking"]["duplicates"] >= 1
+
+    # 6. Stretch #1: Edit & Replay Quarantined Record
+    q_list = client.get("/api/dashboard").json()["quarantine"]
+    q_target = next(q for q in q_list if q["record_key"] == "ORD-1055" and q["status"] == "pending")
+    fixed_payload = dict(q_target["raw_payload"])
+    fixed_payload["carrier_code"] = "VELOCE_EXPRESS"
+    r_rep = client.post(
+        f"/api/quarantine/{q_target['quarantine_id']}/replay",
+        json={"payload": fixed_payload, "actor": "QA Reviewer"},
+    )
+    assert r_rep.status_code == 200
+    assert r_rep.json()["ok"] is True
+
+    # 7. Grounding API check & CSV Export & Reset
+    r_grd = client.post("/api/grounding/verify", json={"text": "Order ORD-99999 costs $123,456.00"})
+    assert r_grd.status_code == 200 and r_grd.json()["passed"] is False
+
+    r_csv = client.get("/api/export/exceptions.csv")
+    assert r_csv.status_code == 200 and "exception_id" in r_csv.text
+
+    r_rst = client.post("/api/reset")
+    assert r_rst.status_code == 200

@@ -1,0 +1,318 @@
+"""Part C: Top 3 plain-English root causes & 2 DB-grounded ready-to-send emails."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from swiftship.config import CARRIER_METADATA
+from swiftship.grounding import try_llm_polish_diagnosis, verify_text_grounding
+
+
+def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | None, events: list[dict[str, Any]], invoices: list[dict[str, Any]]) -> str:
+    """Build exact plain-English root cause citing order ID, timestamps, and invoiced vs contracted amount."""
+    oid = exc["order_id"]
+    details = json.loads(exc["details_json"])
+    carrier_name = CARRIER_METADATA.get(exc["carrier_code"], {}).get("name", exc["carrier_code"])
+    customer = order["customer_name"] if order else "Unknown Customer"
+    tier = order["customer_tier"] if order else exc["customer_tier"]
+
+    contracted = float(order["contracted_rate_usd"]) if order else float(details.get("contracted_rate_usd", 0.0))
+    invoiced = float(invoices[0]["invoiced_usd"]) if invoices else float(details.get("invoiced_usd", 0.0))
+    inv_id = invoices[0]["invoice_id"] if invoices else details.get("invoice_id", "No Invoice")
+
+    if exc["exception_type"] == "SLA breach":
+        promised_ts = details.get("promised_ts") or (order["promised_ts"] if order else "N/A")
+        delivered_ts = details.get("delivered_ts")
+        last_ts = details.get("last_event_ts") or (events[-1]["event_ts"] if events else "N/A")
+        hours_late = details.get("hours_late", 0)
+        timing_phrase = (
+            f"delivered on {delivered_ts} ({hours_late} hours after the promised deadline of {promised_ts})"
+            if delivered_ts
+            else f"still undelivered past the promised deadline of {promised_ts} (last scan recorded at {last_ts})"
+        )
+        return (
+            f"Order {oid} for {tier} customer {customer} ({carrier_name}) was {timing_phrase}. "
+            f"On invoice {inv_id}, SwiftShip was invoiced ${invoiced:,.2f} against a contracted rate of ${contracted:,.2f}, "
+            f"while the SLA miss triggered a contractual {tier} penalty exposure of ${exc['impact_usd']:,.2f}. "
+            f"Next step: issue proactive customer update and claim service credit recovery from {carrier_name}."
+        )
+
+    if exc["exception_type"] == "Billing overcharge":
+        overcharge_kind = details.get("overcharge_kind", "above_contracted_rate")
+        inv_ts = details.get("invoice_ts", invoices[0]["invoice_ts"] if invoices else "N/A")
+        promised_ts = details.get("promised_ts") or (order["promised_ts"] if order else "N/A")
+        target_inv_id = details.get("invoice_id", inv_id)
+        target_inv_amt = float(details.get("invoiced_usd", invoiced))
+
+        if overcharge_kind == "duplicate_invoice":
+            orig_id = details.get("original_invoice_id", "primary invoice")
+            return (
+                f"Order {oid} ({tier} account {customer}, promised {promised_ts}) was double-billed by {carrier_name}. "
+                f"Duplicate invoice {target_inv_id} dated {inv_ts} billed ${target_inv_amt:,.2f} even though {orig_id} "
+                f"already covered the contracted rate of ${contracted:,.2f}, creating a ${exc['impact_usd']:,.2f} overcharge. "
+                f"Next step: place {target_inv_id} on AP payment hold and transmit dispute notice to {carrier_name}."
+            )
+        if overcharge_kind == "cancelled_order_billed":
+            return (
+                f"Order {oid} for {customer} (originally scheduled {promised_ts}) was marked Cancelled in ERP, "
+                f"yet {carrier_name} issued invoice {target_inv_id} on {inv_ts} for ${target_inv_amt:,.2f} against a "
+                f"contracted rate of ${contracted:,.2f}. SwiftShip faces ${exc['impact_usd']:,.2f} in invalid billing. "
+                f"Next step: reject invoice {target_inv_id} and require cancellation confirmation from {carrier_name}."
+            )
+        return (
+            f"Order {oid} for {tier} customer {customer} (promised {promised_ts}) was overbilled by {carrier_name} on "
+            f"invoice {target_inv_id} dated {inv_ts}. {carrier_name} invoiced ${target_inv_amt:,.2f} "
+            f"({details.get('raw_currency', 'USD')} {details.get('raw_amount', '')}) against a contracted rate of "
+            f"${contracted:,.2f}, creating a ${exc['impact_usd']:,.2f} overcharge above tolerance. "
+            f"Next step: short-pay {target_inv_id} to ${contracted:,.2f} and send the formal dispute notice."
+        )
+
+    if exc["exception_type"] == "Stalled shipment":
+        last_ts = details.get("last_event_ts", "N/A")
+        promised_ts = details.get("promised_ts") or (order["promised_ts"] if order else "N/A")
+        silent_hours = details.get("silent_hours", 0)
+        last_loc = details.get("last_location", "carrier hub")
+        return (
+            f"Order {oid} for {tier} customer {customer} ({carrier_name}, promised {promised_ts}) has gone silent in transit "
+            f"for {silent_hours} hours since its last scan at {last_loc} on {last_ts}. "
+            f"Invoice {inv_id} reflects ${invoiced:,.2f} invoiced against ${contracted:,.2f} contracted, while "
+            f"${exc['impact_usd']:,.2f} in expedite and replacement risk is exposed. "
+            f"Next step: escalate hub trace with {carrier_name} immediately before the delivery window is missed."
+        )
+
+    # Orphan or conflict
+    return (
+        f"Order {oid} ({carrier_name}) has an unresolved cross-system conflict: {exc['summary']} "
+        f"Recorded invoiced amount is ${invoiced:,.2f} against contracted rate ${contracted:,.2f}, "
+        f"putting ${exc['impact_usd']:,.2f} at risk. Next step: reconcile order ID with ERP and freeze settlement."
+    )
+
+
+def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Generate Top 3 grounded root causes and 2 ready-to-send emails from SQLite."""
+    top_exc_rows = conn.execute(
+        """
+        SELECT * FROM exceptions
+        ORDER BY impact_usd DESC, exception_id ASC
+        LIMIT 3
+        """
+    ).fetchall()
+
+    top_3_diagnoses: list[dict[str, Any]] = []
+    for rank, row in enumerate(top_exc_rows, start=1):
+        exc = dict(row)
+        oid = exc["order_id"]
+        order_row = conn.execute("SELECT * FROM orders WHERE order_id = ?", (oid,)).fetchone()
+        order = dict(order_row) if order_row else None
+        events = [
+            dict(e)
+            for e in conn.execute(
+                "SELECT * FROM tracking_events WHERE order_id = ? ORDER BY event_ts ASC, arrival_seq ASC",
+                (oid,),
+            ).fetchall()
+        ]
+        invoices = [
+            dict(i)
+            for i in conn.execute(
+                "SELECT * FROM invoices WHERE order_id = ? ORDER BY invoice_ts ASC, invoice_id ASC",
+                (oid,),
+            ).fetchall()
+        ]
+
+        details = json.loads(exc["details_json"])
+        contracted = float(order["contracted_rate_usd"]) if order else float(details.get("contracted_rate_usd", 0.0))
+        invoiced = float(invoices[0]["invoiced_usd"]) if invoices else float(details.get("invoiced_usd", 0.0))
+
+        template_prose = _format_root_cause_template(exc, order, events, invoices)
+        structured_ctx = {
+            "order_id": oid,
+            "exception_type": exc["exception_type"],
+            "carrier": exc["carrier_code"],
+            "customer_tier": exc["customer_tier"],
+            "impact_usd": exc["impact_usd"],
+            "promised_ts": details.get("promised_ts") or (order["promised_ts"] if order else None),
+            "delivered_ts": details.get("delivered_ts"),
+            "last_event_ts": details.get("last_event_ts"),
+            "invoice_id": details.get("invoice_id") or (invoices[0]["invoice_id"] if invoices else None),
+            "invoiced_usd": float(details.get("invoiced_usd", invoiced)),
+            "contracted_rate_usd": contracted,
+        }
+        final_prose, engine_meta = try_llm_polish_diagnosis(structured_ctx, template_prose, conn)
+
+        top_3_diagnoses.append(
+            {
+                "rank": rank,
+                "exception_id": exc["exception_id"],
+                "exception_type": exc["exception_type"],
+                "order_id": oid,
+                "customer_name": order["customer_name"] if order else "Unmatched ERP Order",
+                "customer_tier": exc["customer_tier"],
+                "carrier_code": exc["carrier_code"],
+                "carrier_name": CARRIER_METADATA.get(exc["carrier_code"], {}).get("name", exc["carrier_code"]),
+                "impact_usd": exc["impact_usd"],
+                "invoiced_usd": round(float(details.get("invoiced_usd", invoiced)), 2),
+                "contracted_rate_usd": round(contracted, 2),
+                "timestamps": {
+                    "created_ts": order["created_ts"] if order else None,
+                    "promised_ts": details.get("promised_ts") or (order["promised_ts"] if order else None),
+                    "delivered_ts": details.get("delivered_ts"),
+                    "last_event_ts": details.get("last_event_ts") or (events[-1]["event_ts"] if events else None),
+                    "invoice_ts": details.get("invoice_ts") or (invoices[0]["invoice_ts"] if invoices else None),
+                },
+                "root_cause": final_prose,
+                "engine_meta": engine_meta,
+            }
+        )
+
+    # --- Email 1: Ready-to-Send Carrier Dispute Notice ---
+    top_carrier_row = conn.execute(
+        """
+        SELECT carrier_code, COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS total_overcharge
+        FROM exceptions
+        WHERE exception_type = 'Billing overcharge'
+        GROUP BY carrier_code
+        ORDER BY total_overcharge DESC
+        LIMIT 1
+        """
+    ).fetchone()
+
+    dispute_carrier_code = top_carrier_row["carrier_code"] if top_carrier_row else "APEX_FREIGHT"
+    dispute_total = float(top_carrier_row["total_overcharge"]) if top_carrier_row else 0.0
+    carrier_info = CARRIER_METADATA.get(
+        dispute_carrier_code,
+        {"name": dispute_carrier_code, "billing_email": "billing@carrier.example.com", "ops_rep": "Carrier Billing Team"},
+    )
+
+    dispute_items = conn.execute(
+        """
+        SELECT e.order_id, e.impact_usd, e.summary, e.details_json
+        FROM exceptions e
+        WHERE e.exception_type = 'Billing overcharge' AND e.carrier_code = ?
+        ORDER BY e.impact_usd DESC, e.order_id ASC
+        """,
+        (dispute_carrier_code,),
+    ).fetchall()
+
+    line_items_text = []
+    for item in dispute_items:
+        det = json.loads(item["details_json"])
+        inv_id = det.get("invoice_id", "N/A")
+        inv_usd = float(det.get("invoiced_usd", 0.0))
+        con_usd = float(det.get("contracted_rate_usd", 0.0))
+        kind_label = det.get("overcharge_kind", "rate_overcharge").replace("_", " ").title()
+        line_items_text.append(
+            f"- Order {item['order_id']} | Invoice {inv_id} ({kind_label}): "
+            f"Invoiced ${inv_usd:,.2f} vs. Contracted ${con_usd:,.2f} -> Credit Due: ${float(item['impact_usd']):,.2f}"
+        )
+
+    carrier_email_subject = (
+        f"Formal Billing Dispute & Credit Memo Request (${dispute_total:,.2f}) — {carrier_info['name']}"
+    )
+    carrier_email_body = (
+        f"To: {carrier_info['ops_rep']} ({carrier_info['billing_email']})\n"
+        f"Subject: {carrier_email_subject}\n\n"
+        f"Hello {carrier_info['name']} Billing Team,\n\n"
+        f"Our automated three-way freight audit has identified {len(dispute_items)} billing discrepancies "
+        f"totalling ${dispute_total:,.2f} across recent shipments under our contracted rate agreement. "
+        f"We are placing the disputed variance amounts on payment hold pending credit memo issuance:\n\n"
+        + "\n".join(line_items_text)
+        + f"\n\nTotal Credit Requested: ${dispute_total:,.2f}\n\n"
+        "Please issue revised invoices or credit memos referencing the exact Invoice IDs and Order IDs above "
+        "within 5 business days so we can release undisputed balances promptly.\n\n"
+        "Regards,\n"
+        "SwiftShip Logistics — Freight Audit & Operations Team"
+    )
+    carrier_email_grounding = verify_text_grounding(carrier_email_body, conn)
+
+    # --- Email 2: Ready-to-Send Customer Update Email ---
+    top_cust_exc_row = conn.execute(
+        """
+        SELECT e.*, o.customer_name, o.promised_ts, o.contracted_rate_usd
+        FROM exceptions e
+        JOIN orders o ON o.order_id = e.order_id
+        WHERE e.exception_type IN ('SLA breach', 'Stalled shipment')
+        ORDER BY CASE WHEN e.customer_tier = 'Enterprise' THEN 0 ELSE 1 END, e.impact_usd DESC
+        LIMIT 1
+        """
+    ).fetchone()
+
+    if top_cust_exc_row:
+        c_exc = dict(top_cust_exc_row)
+        c_det = json.loads(c_exc["details_json"])
+        c_oid = c_exc["order_id"]
+        c_name = c_exc["customer_name"]
+        c_tier = c_exc["customer_tier"]
+        c_promised = c_exc["promised_ts"]
+        c_carrier = CARRIER_METADATA.get(c_exc["carrier_code"], {}).get("name", c_exc["carrier_code"])
+        c_credit = float(c_exc["impact_usd"])
+        c_delivered = c_det.get("delivered_ts")
+        c_last_ts = c_det.get("last_event_ts") or "latest hub scan"
+
+        if c_delivered:
+            status_line = (
+                f"Your {c_tier} shipment {c_oid} (via {c_carrier}) was promised for delivery by {c_promised} "
+                f"and completed delivery at {c_delivered} ({c_det.get('hours_late', 0)} hours behind schedule)."
+            )
+            action_line = (
+                f"Because delivery missed our {c_tier} SLA window, we have automatically approved an SLA service credit "
+                f"of ${c_credit:,.2f} to your account—no ticket or claim form is needed from your team."
+            )
+        else:
+            status_line = (
+                f"Your {c_tier} shipment {c_oid} (via {c_carrier}, promised {c_promised}) is currently delayed in transit "
+                f"(last carrier scan recorded at {c_last_ts})."
+            )
+            action_line = (
+                f"Our operations team has opened a priority trace with {c_carrier} for immediate dispatch, and we have "
+                f"pre-authorized an SLA protection credit of ${c_credit:,.2f} on your account."
+            )
+
+        customer_email_subject = f"Proactive Delivery Update & SLA Credit (${c_credit:,.2f}) — Order {c_oid}"
+        customer_email_body = (
+            f"To: Operations & Supply Chain Lead, {c_name}\n"
+            f"Subject: {customer_email_subject}\n\n"
+            f"Dear {c_name} Team,\n\n"
+            f"We are writing to proactively update you on {c_tier} Order {c_oid}.\n\n"
+            f"{status_line}\n\n"
+            f"{action_line}\n\n"
+            f"Your dedicated SwiftShip account team is monitoring {c_oid} through final reconciliation and will confirm "
+            "credit posting on your next statement.\n\n"
+            "Thank you for your partnership,\n"
+            "SwiftShip Logistics — Customer Operations"
+        )
+    else:
+        c_oid = "N/A"
+        c_name = "Valued Customer"
+        c_credit = 0.0
+        customer_email_subject = "SwiftShip Delivery Status Update"
+        customer_email_body = "All active customer shipments are currently on schedule with zero SLA breaches."
+
+    customer_email_grounding = verify_text_grounding(customer_email_body, conn)
+
+    return {
+        "top_3_diagnoses": top_3_diagnoses,
+        "emails": {
+            "carrier_dispute": {
+                "title": "Carrier Dispute Notice",
+                "recipient_name": carrier_info["name"],
+                "recipient_email": carrier_info["billing_email"],
+                "carrier_code": dispute_carrier_code,
+                "total_disputed_usd": dispute_total,
+                "item_count": len(dispute_items),
+                "subject": carrier_email_subject,
+                "body": carrier_email_body,
+                "grounding": carrier_email_grounding,
+            },
+            "customer_update": {
+                "title": "Customer Proactive SLA Update",
+                "recipient_name": c_name,
+                "order_id": c_oid,
+                "credit_usd": c_credit,
+                "subject": customer_email_subject,
+                "body": customer_email_body,
+                "grounding": customer_email_grounding,
+            },
+        },
+    }

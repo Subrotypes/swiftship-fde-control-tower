@@ -1,0 +1,233 @@
+export interface Kpis {
+  total_at_risk_usd: number;
+  sla_breach_rate_pct: number;
+  breached_orders_count: number;
+  active_orders_count: number;
+  total_orders_count: number;
+  overcharges_found_usd: number;
+  overcharges_count: number;
+  quarantined_records_count: number;
+  total_exceptions_count: number;
+  enterprise_sla_breaches: number;
+  enterprise_sla_usd: number;
+  standard_sla_breaches: number;
+  standard_sla_usd: number;
+}
+
+export interface TypeBreakdown {
+  exception_type: string;
+  count: number;
+  total_usd: number;
+}
+
+export interface CarrierBreakdown {
+  carrier_code: string;
+  carrier_name: string;
+  count: number;
+  total_usd: number;
+  sla_count: number;
+  sla_usd: number;
+  overcharge_count: number;
+  overcharge_usd: number;
+  stalled_count: number;
+  stalled_usd: number;
+  orphan_count: number;
+  orphan_usd: number;
+}
+
+export interface TierBreakdown {
+  customer_tier: string;
+  count: number;
+  total_usd: number;
+}
+
+export interface RankedFix {
+  rank: number;
+  key: string;
+  title: string;
+  category: string;
+  savings_usd: number;
+  exception_count: number;
+  action_plan: string;
+}
+
+export interface ExceptionRow {
+  exception_id: string;
+  exception_type: "SLA breach" | "Billing overcharge" | "Stalled shipment" | "Orphan or conflict" | string;
+  order_id: string;
+  carrier_code: string;
+  carrier_name: string;
+  customer_tier: string;
+  tier_flag: string;
+  impact_usd: number;
+  severity: string;
+  summary: string;
+  details: Record<string, any>;
+  resolution_status: "open" | "dispute_approved" | "resolved" | "escalated" | string;
+  created_at: string;
+  updated_at: string;
+  customer_name?: string | null;
+  promised_ts?: string | null;
+  contracted_rate_usd?: number | null;
+  order_value_usd?: number | null;
+  order_status?: string | null;
+}
+
+export interface QuarantineItem {
+  quarantine_id: string;
+  source_system: "erp" | "tracking" | "billing" | string;
+  record_key: string;
+  raw_payload: Record<string, any>;
+  reason: string;
+  status: "pending" | "replayed" | string;
+  quarantined_at: string;
+  replayed_at?: string | null;
+  source_batch: string;
+}
+
+export interface GroundingResult {
+  passed: boolean;
+  checked_ids: string[];
+  checked_amounts_usd: number[];
+  mismatched_ids: string[];
+  mismatched_amounts_usd: number[];
+}
+
+export interface RootCauseItem {
+  rank: number;
+  exception_id: string;
+  exception_type: string;
+  order_id: string;
+  customer_name: string;
+  customer_tier: string;
+  carrier_code: string;
+  carrier_name: string;
+  impact_usd: number;
+  invoiced_usd: number;
+  contracted_rate_usd: number;
+  timestamps: {
+    created_ts?: string | null;
+    promised_ts?: string | null;
+    delivered_ts?: string | null;
+    last_event_ts?: string | null;
+    invoice_ts?: string | null;
+  };
+  root_cause: string;
+  engine_meta: {
+    engine: string;
+    fallback_used: boolean;
+    fallback_reason?: string | null;
+    grounding: GroundingResult;
+  };
+}
+
+export interface AuditLogEntry {
+  id: number;
+  timestamp: string;
+  exception_id: string;
+  order_id: string;
+  action: string;
+  actor: string;
+  note: string;
+  impact_usd: number;
+}
+
+export interface IngestionRun {
+  id: number;
+  run_at: string;
+  batch_label: string;
+  erp_total: number;
+  erp_inserted: number;
+  erp_duplicates: number;
+  erp_quarantined: number;
+  tracking_total: number;
+  tracking_inserted: number;
+  tracking_duplicates: number;
+  tracking_quarantined: number;
+  billing_total: number;
+  billing_inserted: number;
+  billing_duplicates: number;
+  billing_quarantined: number;
+  schema_mappings: Array<{
+    source: string;
+    original_column: string;
+    mapped_to: string;
+  }>;
+}
+
+export interface DashboardPayload {
+  summary: {
+    as_of_utc: string;
+    kpis: Kpis;
+    by_exception_type: TypeBreakdown[];
+    by_carrier: CarrierBreakdown[];
+    by_tier: TierBreakdown[];
+    top_3_fixes: RankedFix[];
+  };
+  exceptions: ExceptionRow[];
+  quarantine: QuarantineItem[];
+  diagnosis: {
+    top_3_diagnoses: RootCauseItem[];
+    emails: {
+      carrier_dispute: {
+        title: string;
+        recipient_name: string;
+        recipient_email: string;
+        carrier_code: string;
+        total_disputed_usd: number;
+        item_count: number;
+        subject: string;
+        body: string;
+        grounding: GroundingResult;
+      };
+      customer_update: {
+        title: string;
+        recipient_name: string;
+        order_id: string;
+        credit_usd: number;
+        subject: string;
+        body: string;
+        grounding: GroundingResult;
+      };
+    };
+  };
+  audit_log: AuditLogEntry[];
+  ingestion_runs: IngestionRun[];
+  filter_options: {
+    carriers: Array<{ code: string; name: string }>;
+    tiers: string[];
+    exception_types: string[];
+  };
+}
+
+export interface ExceptionDetailPayload {
+  exception: ExceptionRow;
+  erp_record: Record<string, any> | null;
+  tracking_records: Array<{
+    event_id: string;
+    order_id: string;
+    carrier_code: string;
+    status: string;
+    event_ts: string;
+    raw_timestamp: string;
+    location: string;
+    notes: string;
+    arrival_seq: number;
+    source_batch: string;
+  }>;
+  out_of_order_detected: boolean;
+  invoice_records: Array<{
+    invoice_id: string;
+    order_id: string;
+    carrier_code: string;
+    invoiced_usd: number;
+    raw_amount: string;
+    raw_currency: string;
+    fx_rate_used: number;
+    invoice_ts: string;
+    raw_invoice_date: string;
+    refund_claim_usd: number;
+    source_batch: string;
+  }>;
+  audit_history: AuditLogEntry[];
+}
