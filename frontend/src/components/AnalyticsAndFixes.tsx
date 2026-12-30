@@ -55,11 +55,11 @@ export function AnalyticsAndFixes({
                 tickLine={false}
               />
               <YAxis
-                tickFormatter={(v) => `$${Math.round(v / 1000)}k`}
+                tickFormatter={(v) => (v === 0 ? "$0" : `$${Number((v / 1000).toFixed(1))}k`)}
                 tick={{ fontSize: 11, fill: "#64748b" }}
                 axisLine={false}
                 tickLine={false}
-                width={42}
+                width={46}
               />
               <Tooltip
                 formatter={(value: number) => formatUsd(value)}
@@ -138,7 +138,7 @@ export function AnalyticsAndFixes({
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
               <XAxis
                 type="number"
-                tickFormatter={(v) => `$${Math.round(v / 1000)}k`}
+                tickFormatter={(v) => (v === 0 ? "$0" : `$${Number((v / 1000).toFixed(1))}k`)}
                 tick={{ fontSize: 11, fill: "#64748b" }}
                 axisLine={false}
                 tickLine={false}
