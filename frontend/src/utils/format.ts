@@ -10,7 +10,23 @@ export function formatUsd(val: number | null | undefined): string {
 
 export function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return iso.replace("T", " ").replace("Z", " UTC");
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return iso.replace("T", " ").replace("Z", " UTC");
+  }
+  const datePart = d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const timePart = d.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  });
+  return `${datePart} · ${timePart} UTC`;
 }
 
 export const EXCEPTION_BADGE_MAP: Record<string, string> = {
