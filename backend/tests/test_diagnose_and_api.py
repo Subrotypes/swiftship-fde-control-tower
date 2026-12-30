@@ -107,13 +107,37 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     detail = r_det.json()
     assert "erp_record" in detail and "tracking_records" in detail and "invoice_records" in detail
 
-    # 4. Stretch #4: Ops action -> Audit log
-    r_act = client.post(
+    # 4. Stretch #4: Ops actions (Approve Dispute, Mark Resolved, Escalate, Reopen) -> Audit log
+    for act, expected_status in [
+        ("Approve Dispute", "dispute_approved"),
+        ("Mark Resolved", "resolved"),
+        ("Escalate", "escalated"),
+        ("Reopen", "open"),
+    ]:
+        r_act = client.post(
+            f"/api/exceptions/{first_exc_id}/action",
+            json={"action": act, "actor": "QA Reviewer", "note": f"Testing {act}"},
+        )
+        assert r_act.status_code == 200
+        assert r_act.json()["resolution_status"] == expected_status
+    r_act_final = client.post(
         f"/api/exceptions/{first_exc_id}/action",
         json={"action": "Approve Dispute", "actor": "QA Reviewer", "note": "Verified rate variance"},
     )
-    assert r_act.status_code == 200
-    assert r_act.json()["resolution_status"] == "dispute_approved"
+    assert r_act_final.status_code == 200
+
+    audit_entries = client.get("/api/dashboard").json()["audit_log"]
+    assert len(audit_entries) >= 5
+
+    # Verify every carrier dispute email contains ONLY invoices belonging to that carrier and passes grounding
+    diag_emails = client.get("/api/dashboard").json()["diagnosis"]["emails"]
+    for d_mail in diag_emails.get("carrier_disputes", []):
+        assert d_mail["grounding"]["passed"] is True
+
+    # Verify Vercel serverless path routing points strictly to writable /tmp/swiftship.db
+    monkeypatch.setenv("VERCEL", "1")
+    assert str(db_mod.get_runtime_db_path()).replace("\\", "/").endswith("/tmp/swiftship.db")
+    monkeypatch.delenv("VERCEL", raising=False)
 
     # 5. Stretch #2: Simulate Dirty Feed (including renamed columns)
     r_sim = client.post("/api/simulate-dirty-feed")

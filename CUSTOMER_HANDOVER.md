@@ -8,18 +8,25 @@
 
 ## 1. Diagnosis: Where the Money Is Going
 
-SwiftShip estimated roughly **$18,000/month** in losses from SLA penalties, billing disputes, and manual spreadsheet reconciliation. After connecting your three disconnected feeds (**54** valid customer orders, **211** carrier tracking events, and **61** carrier invoices), we found the exact monthly exposure is **$21,998.90** across **36 verified exceptions**.
+SwiftShip estimated roughly **$18,000/month** in losses from SLA penalties, billing disputes, and manual spreadsheet reconciliation. Across our full three-system ingestion funnel (**60** raw ERP rows → **54** valid loaded ERP orders with **3** duplicates skipped and **3** malformed rows quarantined, representing **52** active + **2** cancelled orders; plus **5** orphan tracking/invoice order IDs = **59** reconciled Order IDs; **225** raw tracking events → **211** loaded with **12** duplicates skipped and **2** quarantined; **65** raw billing invoices → **61** loaded with **4** quarantined), we uncovered an exact **$21,998.90/month** exposure across **36 verified exceptions**.
 
-The extra **$3,998.90** above manual estimates comes from hidden currency-converted overcharges (EUR, GBP, and INR bills exceeding contracted rates), duplicate carrier invoices, and shipments sitting silently in transit past 48 hours.
-
-### Breakdown of Monthly Loss ($21,998.90 Total)
+### Breakdown of Monthly Loss ($21,998.90 Total across 36 Issues)
 
 | Problem Area | Monthly Impact | Volume | Primary Cause |
 | :--- | :---: | :---: | :--- |
-| **SLA Breaches** | **$7,284.30** | 11 orders (21.2% rate) | **Veloce Express** missed delivery deadlines on 5 Enterprise orders (**$6,487.50**) and 6 Standard orders (**$796.80**). |
+| **SLA Breaches** | **$7,284.30** | 11 orders (21.2% rate of 52 active) | **Veloce Express** missed delivery deadlines on 5 Enterprise orders (**$6,487.50**) and 6 Standard orders (**$796.80**). |
 | **Billing Overcharges** | **$8,987.20** | 13 invoices | **Apex Freight** (**$8,057.20** across 11 bills) & **SwiftLine Cargo** (**$930.00** across 2 bills) billed above contracted rates, issued 4 duplicate bills, and billed 2 cancelled orders. |
 | **Stalled Shipments (>48h)** | **$2,859.00** | 5 shipments | **Veloce Express** shipments sat idle at sort hubs for 48+ hours with no outbound scan or proactive alert. |
 | **Orphans & Status Conflicts** | **$2,868.40** | 7 records | 3 orphan invoices (**$1,730.00**), 2 orphan tracking streams (**$500.00**), and 2 cancelled/inverted dispatches (**$638.40**). |
+
+### Carrier Risk Reconciliation ($21,998.90 Total across 36 Issues)
+
+| Carrier | Monthly Impact | Issue Count | Primary Breakdown |
+| :--- | :---: | :---: | :--- |
+| **Veloce Express** | **$11,005.70** | 19 issues | 11 SLA breaches (**$7,284.30**), 5 stalled >48h (**$2,859.00**), 3 orphans/conflicts (**$862.40**) |
+| **Apex Freight** | **$8,817.20** | 12 issues | 11 billing overcharges (**$8,057.20**), 1 orphan invoice (**$760.00**) |
+| **SwiftLine Cargo** | **$2,176.00** | 5 issues | 2 billing overcharges (**$930.00**), 3 orphans/conflicts (**$1,246.00**) |
+| **Total Reconciled** | **$21,998.90** | **36 issues** | **Sum by Carrier == Sum by Category == $21,998.90** |
 
 ### Monthly Savings Opportunity — Top 3 Ranked Fixes
 

@@ -621,10 +621,13 @@ export function SideBySideInspector({
                   const toleranceUsd = Number(Math.max(5.0, contracted * 0.02).toFixed(2));
                   const isDuplicate = idx > 0;
                   const isCancelled = erp?.order_status === "Cancelled";
+                  const hasCarrierMismatch = Boolean(
+                    erp && inv.carrier_code && erp.carrier_code && inv.carrier_code !== erp.carrier_code
+                  );
                   const exceedsTol = Boolean(
                     erp && !isDuplicate && !isCancelled && variance > toleranceUsd
                   );
-                  const isFlaggedBill = isDuplicate || isCancelled || exceedsTol;
+                  const isFlaggedBill = isDuplicate || isCancelled || exceedsTol || hasCarrierMismatch;
                   const isOrphanBill = !erp && isOrphanOrConflict;
 
                   let toleranceNote = "";
@@ -684,6 +687,11 @@ export function SideBySideInspector({
                         {exceedsTol && !isDuplicate && !isCancelled && isOvercharge && (
                           <span className="rounded bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                             OVER RATE
+                          </span>
+                        )}
+                        {hasCarrierMismatch && (
+                          <span className="rounded bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                            CARRIER MISMATCH ({inv.carrier_code} vs {erp?.carrier_code})
                           </span>
                         )}
                       </div>

@@ -317,12 +317,41 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
         for inv_idx, inv in enumerate(invs):
             inv_id = inv["invoice_id"]
             inv_amt = float(inv["invoiced_usd"])
+            inv_carrier = (inv.get("carrier_code") or "").strip()
+            billing_carrier = inv_carrier or carrier
+
+            if inv_carrier and carrier and inv_carrier != carrier:
+                add_exception(
+                    exception_id=f"EXC-CONFLICT-CARRIER-{order_id}-{inv_id}",
+                    exception_type="Orphan or conflict",
+                    order_id=order_id,
+                    carrier_code=billing_carrier,
+                    customer_tier=tier,
+                    tier_flag=tier,
+                    impact_usd=inv_amt,
+                    summary=(
+                        f"Carrier mismatch on invoice {inv_id} (${inv_amt:,.2f}): ERP assigned "
+                        f"{_carrier_display_name(carrier)} but billed by {_carrier_display_name(inv_carrier)}."
+                    ),
+                    details={
+                        "conflict_kind": "carrier_mismatch_erp_vs_billing",
+                        "erp_carrier_code": carrier,
+                        "invoice_carrier_code": inv_carrier,
+                        "invoice_id": inv_id,
+                        "invoice_ts": inv["invoice_ts"],
+                        "invoiced_usd": inv_amt,
+                        "contracted_rate_usd": contracted,
+                        "promised_ts": order["promised_ts"],
+                        "order_value_usd": order_val,
+                    },
+                )
+
             if order["order_status"] == "Cancelled":
                 add_exception(
                     exception_id=f"EXC-BILL-CANCEL-{order_id}-{inv_id}",
                     exception_type="Billing overcharge",
                     order_id=order_id,
-                    carrier_code=carrier,
+                    carrier_code=billing_carrier,
                     customer_tier=tier,
                     tier_flag=tier,
                     impact_usd=inv_amt,
@@ -345,7 +374,7 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
                     exception_id=f"EXC-BILL-DUP-{order_id}-{inv_id}",
                     exception_type="Billing overcharge",
                     order_id=order_id,
-                    carrier_code=carrier,
+                    carrier_code=billing_carrier,
                     customer_tier=tier,
                     tier_flag=tier,
                     impact_usd=inv_amt,
@@ -373,7 +402,7 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
                         exception_id=f"EXC-BILL-RATE-{order_id}-{inv_id}",
                         exception_type="Billing overcharge",
                         order_id=order_id,
-                        carrier_code=carrier,
+                        carrier_code=billing_carrier,
                         customer_tier=tier,
                         tier_flag=tier,
                         impact_usd=overcharge_amt,
@@ -618,11 +647,16 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     if len(fix1_by_carrier) == 1:
         only_code = next(iter(fix1_by_carrier))
         fix1_scope_label = _carrier_display_name(only_code)
+        fix1_carrier_note = ""
     elif len(fix1_by_carrier) > 1:
-        lead_code = max(fix1_by_carrier.items(), key=lambda kv: kv[1])[0]
-        fix1_scope_label = f"Led by {_carrier_display_name(lead_code)}, {len(fix1_by_carrier)} carriers"
+        fix1_sorted = sorted(fix1_by_carrier.items(), key=lambda kv: kv[1], reverse=True)
+        fix1_scope_label = f"Led by {_carrier_display_name(fix1_sorted[0][0])}, {len(fix1_sorted)} carriers"
+        fix1_carrier_note = " Carrier split: " + ", ".join(
+            f"{_carrier_display_name(code)} ${amt:,.2f}" for code, amt in fix1_sorted
+        ) + "."
     else:
         fix1_scope_label = "Carrier Network"
+        fix1_carrier_note = ""
 
     fix2_rows = [r for r in all_exc_rows if r["exception_type"] == "Billing overcharge"]
     billing_savings = round(sum(float(r["impact_usd"]) for r in fix2_rows), 2)
@@ -684,7 +718,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
                 f"Recover ${sla_and_stall_savings:,.2f} across {len(fix1_rows)} issues: "
                 f"${ent_usd:,.2f} Enterprise SLA ({len(fix1_ent_rows)} breaches), "
                 f"${std_usd:,.2f} Standard SLA ({len(fix1_std_rows)} breaches), "
-                f"and ${stall_usd:,.2f} stalled >48h ({len(fix1_stall_rows)} shipments)."
+                f"and ${stall_usd:,.2f} stalled >48h ({len(fix1_stall_rows)} shipments).{fix1_carrier_note}"
             ),
         },
         {

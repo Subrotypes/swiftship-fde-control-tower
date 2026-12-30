@@ -370,7 +370,7 @@ export default function App() {
       {/* Left Obsidian Sidebar (220px fixed on lg+, drawer on mobile) */}
       <aside
         aria-label="Primary Sidebar"
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-transform duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-transform duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:transform-none ${
           mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -1057,7 +1057,7 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "handover" && <HandoverPreviewTab summary={summary} />}
+          {activeTab === "handover" && <HandoverPreviewTab summary={summary} runs={ingestion_runs} />}
         </main>
       </div>
     </div>

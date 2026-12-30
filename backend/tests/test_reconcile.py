@@ -89,3 +89,45 @@ def test_unassigned_carrier_orphan_and_post_simulation_invariants(temp_db):
     assert round(sum(x["total_usd"] for x in sim_summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
     assert sum(x["count"] for x in sim_summary["by_carrier"]) == kpis["total_exceptions_count"]
     assert sum(x["count"] for x in sim_summary["by_exception_type"]) == kpis["total_exceptions_count"]
+
+
+def test_cross_carrier_invoice_flags_mismatch_and_routes_dispute_to_billing_carrier(temp_db):
+    from swiftship.diagnose import build_diagnosis_and_emails
+    from swiftship.reconcile import reconcile_all
+
+    _, conn = temp_db
+    # ERP order ORD-1003 belongs to SWIFTLINE_CARGO ($270 contracted).
+    # Inject a second invoice from APEX_FREIGHT billing $990.00 -> must flag carrier mismatch AND attribute dispute strictly to APEX_FREIGHT.
+    conn.execute(
+        """
+        INSERT INTO invoices (
+            invoice_id, order_id, carrier_code, invoiced_usd,
+            raw_amount, raw_currency, fx_rate_used, invoice_ts,
+            raw_invoice_date, refund_claim_usd, raw_refund_claim, source_batch
+        ) VALUES ('INV-CROSS-1003', 'ORD-1003', 'APEX_FREIGHT', 990.00, '990.00', 'USD', 1.0, '2026-12-30T10:00:00Z', '2026-12-30T10:00:00Z', 0.0, '0', 'test_cross_carrier')
+        """
+    )
+    conn.commit()
+    summary = reconcile_all(conn)
+    kpis = summary["kpis"]
+    assert round(sum(x["total_usd"] for x in summary["by_carrier"]), 2) == kpis["total_at_risk_usd"]
+    assert round(sum(x["total_usd"] for x in summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
+
+    mismatch_exc = conn.execute(
+        "SELECT * FROM exceptions WHERE exception_id = 'EXC-CONFLICT-CARRIER-ORD-1003-INV-CROSS-1003'"
+    ).fetchone()
+    assert mismatch_exc is not None
+    assert mismatch_exc["exception_type"] == "Orphan or conflict"
+
+    dup_bill_exc = conn.execute(
+        "SELECT * FROM exceptions WHERE exception_id = 'EXC-BILL-DUP-ORD-1003-INV-CROSS-1003'"
+    ).fetchone()
+    assert dup_bill_exc is not None
+    assert dup_bill_exc["carrier_code"] == "APEX_FREIGHT"
+
+    diag = build_diagnosis_and_emails(conn)
+    disputes_by_code = {d["carrier_code"]: d for d in diag["emails"]["carrier_disputes"]}
+    assert "INV-CROSS-1003" in disputes_by_code["APEX_FREIGHT"]["body"]
+    assert "INV-CROSS-1003" not in disputes_by_code["SWIFTLINE_CARGO"]["body"]
+    assert disputes_by_code["APEX_FREIGHT"]["grounding"]["passed"] is True
+    assert disputes_by_code["SWIFTLINE_CARGO"]["grounding"]["passed"] is True

@@ -4,11 +4,32 @@ import { formatUsd } from "../utils/format";
 
 interface HandoverPreviewTabProps {
   summary: DashboardPayload["summary"];
+  runs?: DashboardPayload["ingestion_runs"];
 }
 
-export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
+export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabProps) {
   const { kpis, top_3_fixes, by_exception_type, by_carrier } = summary;
   const recoverableTotal = top_3_fixes.reduce((acc, f) => acc + f.savings_usd, 0);
+
+  // Compute dynamic footer totals directly from the table rows so Total Reconciled never diverges
+  const categorySumCount = by_exception_type.reduce((acc, t) => acc + t.count, 0);
+  const categorySumUsd = Number(
+    by_exception_type.reduce((acc, t) => acc + t.total_usd, 0).toFixed(2)
+  );
+  const carrierSumCount = by_carrier.reduce((acc, c) => acc + c.count, 0);
+  const carrierSumUsd = Number(
+    by_carrier.reduce((acc, c) => acc + c.total_usd, 0).toFixed(2)
+  );
+
+  // Compute ingestion funnel dynamically across runs
+  const erpRawTotal = runs.reduce((acc, r) => acc + r.erp_total, 0);
+  const erpDuplicates = runs.reduce((acc, r) => acc + r.erp_duplicates, 0);
+  const erpHeld = runs.reduce((acc, r) => acc + r.erp_quarantined, 0);
+  const trkRawTotal = runs.reduce((acc, r) => acc + r.tracking_total, 0);
+  const trkInserted = runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
+  const billRawTotal = runs.reduce((acc, r) => acc + r.billing_total, 0);
+  const billInserted = runs.reduce((acc, r) => acc + r.billing_inserted, 0);
+  const totalReconciledOrders = kpis.total_orders_count + (kpis.orphan_orders_count ?? 0);
 
   return (
     <div className="print-sheet mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8">
@@ -53,18 +74,35 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
           <span>1. Diagnosis: Where the Money Is Actually Going</span>
         </h3>
         <p className="text-[14px] leading-relaxed text-[#334155]">
-          SwiftShip estimated roughly <span className="font-mono font-semibold">$18,000/month</span> in losses from disconnected spreadsheets. Reconciling{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{kpis.total_orders_count}</span> ERP orders
-          {Boolean(kpis.orphan_orders_count) && (
-            <>
-              {" "}plus{" "}
-              <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-                {kpis.orphan_orders_count}
-              </span>{" "}
-              orphan IDs
-            </>
-          )}{" "}
-          uncovered an exact{" "}
+          SwiftShip estimated roughly <span className="font-mono font-semibold">$18,000/month</span> in losses from disconnected spreadsheets. Across our live three-system ingestion funnel (
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {erpRawTotal || kpis.total_orders_count}
+          </span>{" "}
+          raw ERP rows →{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.total_orders_count}
+          </span>{" "}
+          valid loaded ERP orders with{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpDuplicates}</span>{" "}
+          duplicates skipped and{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpHeld}</span>{" "}
+          quarantined, representing{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.active_orders_count}
+          </span>{" "}
+          active shipments +{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.orphan_orders_count ?? 0}
+          </span>{" "}
+          orphan IDs ={" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {totalReconciledOrders}
+          </span>{" "}
+          reconciled Order IDs;{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{trkRawTotal}</span> tracking →{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{trkInserted}</span> loaded;{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{billRawTotal}</span> billing →{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{billInserted}</span> loaded), we uncovered an exact{" "}
           <span className="font-mono font-bold text-[#0F172A] tabular-nums">
             {formatUsd(kpis.total_at_risk_usd)}
           </span>{" "}
@@ -72,13 +110,13 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_exceptions_count}
           </span>{" "}
-          verified exceptions—reconciled to the penny across categories and carriers:
+          verified exceptions:
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-              By Problem Category ({kpis.total_exceptions_count} issues)
+              By Problem Category ({categorySumCount} issues)
             </div>
             <table className="mt-2.5 w-full text-[13px]">
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -93,8 +131,8 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
                 ))}
                 <tr className="border-t-2 border-[#CBD5E1] font-bold text-[#0F172A]">
                   <td className="pt-2">Total Reconciled</td>
-                  <td className="pt-2 text-center font-mono tabular-nums">{kpis.total_exceptions_count}</td>
-                  <td className="pt-2 text-right font-mono tabular-nums">{formatUsd(kpis.total_at_risk_usd)}</td>
+                  <td className="pt-2 text-center font-mono tabular-nums">{categorySumCount}</td>
+                  <td className="pt-2 text-right font-mono tabular-nums">{formatUsd(categorySumUsd)}</td>
                 </tr>
               </tbody>
             </table>
@@ -117,8 +155,8 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
                 ))}
                 <tr className="border-t-2 border-[#CBD5E1] font-bold text-[#0F172A]">
                   <td className="pt-2">Total Reconciled</td>
-                  <td className="pt-2 text-center font-mono tabular-nums">{kpis.total_exceptions_count}</td>
-                  <td className="pt-2 text-right font-mono tabular-nums">{formatUsd(kpis.total_at_risk_usd)}</td>
+                  <td className="pt-2 text-center font-mono tabular-nums">{carrierSumCount}</td>
+                  <td className="pt-2 text-right font-mono tabular-nums">{formatUsd(carrierSumUsd)}</td>
                 </tr>
               </tbody>
             </table>
