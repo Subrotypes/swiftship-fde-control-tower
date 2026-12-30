@@ -2,6 +2,7 @@ import type { DashboardPayload, ExceptionDetailPayload, GroundingResult } from "
 
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
+    cache: "no-store",
     headers: { "Content-Type": "application/json" },
     ...options,
   });

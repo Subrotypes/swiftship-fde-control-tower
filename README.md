@@ -2,7 +2,7 @@
 
 Connecting three broken B2B logistics systems (**ERP Order Exports**, **Carrier Tracking Webhooks**, and **Billing & Invoice Ledgers**) into a deterministic reconciliation pipeline, public Operations Control Tower, and 30-day customer recovery plan.
 
-- **Live Dashboard:** *(Updating once deployed publicly — zero login and zero API key required)*
+- **Live Dashboard:** https://swiftship-fde-control-tower.vercel.app *(Public access — zero login and zero API key required)*
 - **VP Operations Handover Pack:** [`CUSTOMER_HANDOVER.md`](./CUSTOMER_HANDOVER.md)
 
 ---

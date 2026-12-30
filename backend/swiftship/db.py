@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import time
 from pathlib import Path
 from typing import Optional
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_DIR = BACKEND_DIR / "data"
 DEFAULT_DB_PATH = Path(os.environ.get("SWIFTSHIP_DB_PATH", str(DEFAULT_DATA_DIR / "swiftship.db")))
-BLOB_STATE_PATHNAME = "swiftship/state_v2.db"
+BLOB_SNAPSHOT_PREFIX = "swiftship/snap_"
+_LAST_SYNCED_BLOB_PATH: Optional[str] = None
 
 SCHEMA_SQL = """
 PRAGMA foreign_keys = OFF;
@@ -180,7 +182,8 @@ def has_blob_storage() -> bool:
 
 
 async def pull_db_from_blob(db_path: Optional[Path] = None) -> bool:
-    """Download persisted SQLite snapshot from Vercel Blob if configured and present."""
+    """Download latest immutable SQLite snapshot from Vercel Blob catalog (avoids CDN overwrite lag)."""
+    global _LAST_SYNCED_BLOB_PATH
     if not has_blob_storage():
         return False
     target = get_runtime_db_path(db_path)
@@ -188,11 +191,18 @@ async def pull_db_from_blob(db_path: Optional[Path] = None) -> bool:
         from vercel import blob
 
         access_mode = os.environ.get("SWIFTSHIP_BLOB_ACCESS", "private")
-        result = await blob.get_blob(BLOB_STATE_PATHNAME, access=access_mode)
+        entries = [entry async for entry in blob.query_blobs(prefix=BLOB_SNAPSHOT_PREFIX)]
+        if not entries:
+            return False
+        latest = max(entries, key=lambda b: (b.pathname, b.uploaded_at))
+        if target.exists() and _LAST_SYNCED_BLOB_PATH == latest.pathname:
+            return True
+        result = await blob.get_blob(latest.url, access=access_mode)
         if result and result.body:
             tmp_file = target.with_suffix(".db.tmp")
             tmp_file.write_bytes(result.body)
             os.replace(tmp_file, target)
+            _LAST_SYNCED_BLOB_PATH = latest.pathname
             return True
     except Exception:
         return False
@@ -200,7 +210,8 @@ async def pull_db_from_blob(db_path: Optional[Path] = None) -> bool:
 
 
 async def push_db_to_blob(db_path: Optional[Path] = None) -> bool:
-    """Persist SQLite snapshot bytes to Vercel Blob after mutations."""
+    """Persist new immutable SQLite snapshot to Vercel Blob and prune old snapshots."""
+    global _LAST_SYNCED_BLOB_PATH
     if not has_blob_storage():
         return False
     target = get_runtime_db_path(db_path)
@@ -211,14 +222,29 @@ async def push_db_to_blob(db_path: Optional[Path] = None) -> bool:
 
         access_mode = os.environ.get("SWIFTSHIP_BLOB_ACCESS", "private")
         data = target.read_bytes()
-        await blob.put_blob(
-            BLOB_STATE_PATHNAME,
+        snap_name = f"{BLOB_SNAPSHOT_PREFIX}{time.time_ns():020d}.db"
+        put_res = await blob.put_blob(
+            snap_name,
             data,
             access=access_mode,
             content_type="application/x-sqlite3",
-            add_random_suffix=False,
-            allow_overwrite=True,
+            add_random_suffix=True,
+            allow_overwrite=False,
+            cache_control_max_age=0,
         )
+        _LAST_SYNCED_BLOB_PATH = put_res.pathname
+
+        # Best-effort prune of older snapshots (keep latest 2 so catalog stays tiny)
+        try:
+            entries = sorted(
+                [entry async for entry in blob.query_blobs(prefix=BLOB_SNAPSHOT_PREFIX)],
+                key=lambda b: (b.pathname, b.uploaded_at),
+            )
+            stale = entries[:-2]
+            if stale:
+                await blob.delete_blob([b.url for b in stale])
+        except Exception:
+            pass
         return True
     except Exception:
         return False
