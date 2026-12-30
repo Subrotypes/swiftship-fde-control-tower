@@ -4,6 +4,7 @@ export interface Kpis {
   breached_orders_count: number;
   active_orders_count: number;
   total_orders_count: number;
+  orphan_orders_count?: number;
   overcharges_found_usd: number;
   overcharges_count: number;
   quarantined_records_count: number;

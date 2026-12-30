@@ -73,9 +73,10 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert r_dash.status_code == 200
     dash = r_dash.json()
     assert len(dash["exceptions"]) > 0
-    assert len(dash["orders"]) >= r_health.json()["orders"]
+    assert len(dash["orders"]) == dash["summary"]["kpis"]["total_orders_count"] + dash["summary"]["kpis"]["orphan_orders_count"]
     assert any(o["health_status"] == "clean" and o["total_impact_usd"] == 0.0 for o in dash["orders"])
     assert any(o["health_status"] == "flagged" and o["total_impact_usd"] > 0 for o in dash["orders"])
+    assert any(not o["in_erp"] for o in dash["orders"])
     assert len(dash["quarantine"]) >= 9
 
     clean_ord_id = next(o["order_id"] for o in dash["orders"] if o["health_status"] == "clean")

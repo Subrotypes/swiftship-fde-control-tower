@@ -42,11 +42,21 @@ export function KpiStrip({
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_exceptions_count}
           </span>{" "}
-          verified issues across{" "}
+          issues across{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_orders_count}
           </span>{" "}
-          orders
+          ERP orders
+          {Boolean(kpis.orphan_orders_count) && (
+            <>
+              {" "}
+              +{" "}
+              <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                {kpis.orphan_orders_count}
+              </span>{" "}
+              orphan IDs
+            </>
+          )}
         </p>
       </button>
 

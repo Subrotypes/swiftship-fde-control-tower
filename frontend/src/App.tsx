@@ -43,7 +43,7 @@ import {
 
 type ActiveTab = "overview" | "exceptions" | "diagnosis" | "quarantine" | "audit" | "handover";
 type InspectMode = "exceptions" | "orders";
-type OrderHealthFilter = "ALL" | "flagged" | "clean";
+type OrderHealthFilter = "ALL" | "flagged" | "clean" | "orphan";
 
 const TYPE_PILL_FILTERS = [
   { value: "ALL", label: "All Types" },
@@ -279,9 +279,12 @@ export default function App() {
   const visibleOrders =
     orderHealthFilter === "ALL"
       ? orders
+      : orderHealthFilter === "orphan"
+      ? orders.filter((o) => !o.in_erp)
       : orders.filter((o) => o.health_status === orderHealthFilter);
   const flaggedOrdersCount = orders.filter((o) => o.health_status === "flagged").length;
   const cleanOrdersCount = orders.filter((o) => o.health_status === "clean").length;
+  const orphanOrdersCount = orders.filter((o) => !o.in_erp).length;
 
   const hasActiveFilters =
     carrierFilter !== "ALL" ||
@@ -635,6 +638,7 @@ export default function App() {
                       { value: "ALL" as const, label: `All Orders (${orders.length})` },
                       { value: "flagged" as const, label: `Has Issues (${flaggedOrdersCount})` },
                       { value: "clean" as const, label: `Clean / Verified (${cleanOrdersCount})` },
+                      { value: "orphan" as const, label: `Missing in ERP (${orphanOrdersCount})` },
                     ].map((pill) => {
                       const isPillActive = orderHealthFilter === pill.value;
                       return (
@@ -650,6 +654,8 @@ export default function App() {
                             isPillActive
                               ? pill.value === "clean"
                                 ? "bg-[#059669] text-white"
+                                : pill.value === "orphan"
+                                ? "bg-[#334155] text-white"
                                 : "bg-[#4F46E5] text-white"
                               : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
                           }`}
@@ -897,7 +903,9 @@ export default function App() {
                           <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748B]">
                             <span className="font-medium">{ord.carrier_name}</span>
                             <span className="font-mono tabular-nums">
-                              {ord.order_status} · {ord.tracking_count} scans · {ord.invoice_count} bills
+                              {ord.order_status} · {ord.tracking_count}{" "}
+                              {ord.tracking_count === 1 ? "scan" : "scans"} · {ord.invoice_count}{" "}
+                              {ord.invoice_count === 1 ? "bill" : "bills"}
                             </span>
                           </div>
                         </button>

@@ -497,6 +497,21 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     total_orders = int(total_orders_row["total"] or 0)
     active_orders = int(total_orders_row["active_cnt"] or 0)
 
+    orphan_orders_row = conn.execute(
+        """
+        SELECT COUNT(DISTINCT oid) AS orphan_cnt
+        FROM (
+            SELECT order_id AS oid FROM tracking_events
+            UNION
+            SELECT order_id AS oid FROM invoices
+            UNION
+            SELECT order_id AS oid FROM exceptions
+        )
+        WHERE oid NOT IN (SELECT order_id FROM orders)
+        """
+    ).fetchone()
+    orphan_orders_count = int(orphan_orders_row["orphan_cnt"] or 0)
+
     quarantine_row = conn.execute(
         "SELECT COUNT(*) AS pending_cnt FROM quarantine WHERE status = 'pending'"
     ).fetchone()
@@ -700,6 +715,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
             "breached_orders_count": breached_orders,
             "active_orders_count": active_orders,
             "total_orders_count": total_orders,
+            "orphan_orders_count": orphan_orders_count,
             "overcharges_found_usd": overcharges_usd,
             "overcharges_count": overcharges_count,
             "quarantined_records_count": quarantined_pending,
