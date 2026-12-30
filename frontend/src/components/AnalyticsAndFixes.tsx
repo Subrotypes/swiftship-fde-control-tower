@@ -59,7 +59,7 @@ export function AnalyticsAndFixes({
     } else if (fix.key === "erp_webhook_sync") {
       onFilterType("Orphan or conflict");
     } else {
-      onFilterCarrier("VELOCE_EXPRESS");
+      onFilterType("SLA breach,Stalled shipment");
     }
   };
 

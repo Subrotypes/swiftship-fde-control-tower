@@ -308,8 +308,14 @@ def get_dashboard_payload(
         clauses.append("e.customer_tier = ?")
         params.append(tier)
     if exception_type and exception_type != "ALL":
-        clauses.append("e.exception_type = ?")
-        params.append(exception_type)
+        type_items = [t.strip() for t in exception_type.split(",") if t.strip()]
+        if len(type_items) == 1:
+            clauses.append("e.exception_type = ?")
+            params.append(type_items[0])
+        elif len(type_items) > 1:
+            placeholders = ",".join("?" for _ in type_items)
+            clauses.append(f"e.exception_type IN ({placeholders})")
+            params.extend(type_items)
     if search and search.strip():
         q = f"%{search.strip()}%"
         clauses.append("(e.order_id LIKE ? OR e.summary LIKE ? OR COALESCE(o.customer_name, '') LIKE ?)")
@@ -355,7 +361,7 @@ def get_dashboard_payload(
 
     # Distinct filter options
     carriers = [
-        {"code": r["carrier_code"], "name": CARRIER_METADATA.get(r["carrier_code"], {}).get("name", r["carrier_code"])}
+        {"code": r["carrier_code"], "name": CARRIER_METADATA.get(r["carrier_code"], {}).get("name", "Unassigned / Unknown Carrier" if r["carrier_code"] in ("UNKNOWN", "") else r["carrier_code"])}
         for r in conn.execute("SELECT DISTINCT carrier_code FROM exceptions ORDER BY carrier_code").fetchall()
     ]
     tiers = [r["customer_tier"] for r in conn.execute("SELECT DISTINCT customer_tier FROM exceptions ORDER BY customer_tier").fetchall()]

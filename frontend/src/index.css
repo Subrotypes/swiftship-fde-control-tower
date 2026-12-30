@@ -28,12 +28,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+@page {
+  size: letter portrait;
+  margin: 12mm;
+}
+
 @media print {
-  header, nav {
+  header,
+  nav,
+  .no-print {
     display: none !important;
   }
+
+  html,
   body {
     background: #ffffff !important;
     background-image: none !important;
+    color: #0f172a !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-sheet section,
+  .print-sheet tr {
+    break-inside: avoid;
   }
 }

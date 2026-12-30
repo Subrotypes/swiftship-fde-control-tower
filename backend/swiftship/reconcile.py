@@ -52,6 +52,13 @@ def _effective_as_of(conn: sqlite3.Connection) -> datetime:
     return DEFAULT_AS_OF_DT
 
 
+def _carrier_display_name(carrier_code: Optional[str]) -> str:
+    code = (carrier_code or "").strip()
+    if not code or code.upper() == "UNKNOWN":
+        return "Unassigned / Unknown Carrier"
+    return CARRIER_METADATA.get(code, {}).get("name", code)
+
+
 def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
     """Run deterministic reconciliation across ERP, Tracking, and Billing tables."""
     now_iso = _now_iso()
@@ -561,7 +568,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     by_carrier = []
     for r in by_carrier_rows:
         d = dict(r)
-        d["carrier_name"] = CARRIER_METADATA.get(d["carrier_code"], {}).get("name", d["carrier_code"])
+        d["carrier_name"] = _carrier_display_name(d["carrier_code"])
         by_carrier.append(d)
 
     # Breakdown by Customer Tier
@@ -577,45 +584,92 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     ).fetchall()
     by_tier = [dict(r) for r in by_tier_rows]
 
-    # Top 3 Fixes worth the most money (dynamically calculated & ranked from SQLite!)
-    type_totals = {r["exception_type"]: float(r["total_usd"]) for r in by_exception_type}
-    type_counts = {r["exception_type"]: int(r["count"]) for r in by_exception_type}
+    # Top 3 Fixes worth the most money (every sub-count & dollar figure computed from the exact filtered rows!)
+    all_exc_rows = [dict(r) for r in conn.execute("SELECT * FROM exceptions").fetchall()]
 
-    top_billing_carrier = max(
-        by_carrier, key=lambda c: c["overcharge_usd"], default={"carrier_name": "Carriers", "overcharge_usd": 0.0}
-    )
-    top_sla_carrier = max(
-        by_carrier, key=lambda c: c["sla_usd"] + c["stalled_usd"], default={"carrier_name": "Carriers", "sla_usd": 0.0}
-    )
+    fix1_rows = [r for r in all_exc_rows if r["exception_type"] in ("SLA breach", "Stalled shipment")]
+    fix1_ent_rows = [r for r in fix1_rows if r["exception_type"] == "SLA breach" and r["customer_tier"] == "Enterprise"]
+    fix1_std_rows = [r for r in fix1_rows if r["exception_type"] == "SLA breach" and r["customer_tier"] != "Enterprise"]
+    fix1_stall_rows = [r for r in fix1_rows if r["exception_type"] == "Stalled shipment"]
+    ent_usd = round(sum(float(r["impact_usd"]) for r in fix1_ent_rows), 2)
+    std_usd = round(sum(float(r["impact_usd"]) for r in fix1_std_rows), 2)
+    stall_usd = round(sum(float(r["impact_usd"]) for r in fix1_stall_rows), 2)
+    sla_and_stall_savings = round(ent_usd + std_usd + stall_usd, 2)
 
-    billing_savings = round(type_totals.get("Billing overcharge", 0.0), 2)
-    sla_and_stall_savings = round(
-        type_totals.get("SLA breach", 0.0) + type_totals.get("Stalled shipment", 0.0), 2
+    fix1_by_carrier: dict[str, float] = {}
+    for r in fix1_rows:
+        c_code = r["carrier_code"] or "UNKNOWN"
+        fix1_by_carrier[c_code] = round(fix1_by_carrier.get(c_code, 0.0) + float(r["impact_usd"]), 2)
+    if len(fix1_by_carrier) == 1:
+        only_code = next(iter(fix1_by_carrier))
+        fix1_scope_label = _carrier_display_name(only_code)
+    elif len(fix1_by_carrier) > 1:
+        lead_code = max(fix1_by_carrier.items(), key=lambda kv: kv[1])[0]
+        fix1_scope_label = f"Led by {_carrier_display_name(lead_code)}, {len(fix1_by_carrier)} carriers"
+    else:
+        fix1_scope_label = "Carrier Network"
+
+    fix2_rows = [r for r in all_exc_rows if r["exception_type"] == "Billing overcharge"]
+    billing_savings = round(sum(float(r["impact_usd"]) for r in fix2_rows), 2)
+    fix2_by_carrier: dict[str, dict[str, Any]] = {}
+    for r in fix2_rows:
+        c_code = r["carrier_code"] or "UNKNOWN"
+        entry = fix2_by_carrier.setdefault(c_code, {"name": _carrier_display_name(c_code), "count": 0, "usd": 0.0})
+        entry["count"] += 1
+        entry["usd"] = round(entry["usd"] + float(r["impact_usd"]), 2)
+    fix2_sorted_carriers = sorted(fix2_by_carrier.values(), key=lambda x: x["usd"], reverse=True)
+    fix2_scope_label = (
+        f"Led by {fix2_sorted_carriers[0]['name']}" if fix2_sorted_carriers else "Carriers"
     )
-    orphan_conflict_savings = round(type_totals.get("Orphan or conflict", 0.0), 2)
+    fix2_breakdown_text = " + ".join(
+        f"${c['usd']:,.2f} across {c['count']} {c['name']} {'bill' if c['count'] == 1 else 'bills'}"
+        for c in fix2_sorted_carriers
+    ) or "$0.00"
+
+    fix3_rows = [r for r in all_exc_rows if r["exception_type"] == "Orphan or conflict"]
+    orphan_conflict_savings = round(sum(float(r["impact_usd"]) for r in fix3_rows), 2)
+    orphan_inv_cnt = 0
+    orphan_inv_usd = 0.0
+    orphan_trk_cnt = 0
+    orphan_trk_usd = 0.0
+    conflict_cnt = 0
+    conflict_usd = 0.0
+    for r in fix3_rows:
+        kind = json.loads(r["details_json"]).get("conflict_kind", "")
+        amt = float(r["impact_usd"])
+        if kind == "orphan_invoice":
+            orphan_inv_cnt += 1
+            orphan_inv_usd = round(orphan_inv_usd + amt, 2)
+        elif kind == "orphan_tracking":
+            orphan_trk_cnt += 1
+            orphan_trk_usd = round(orphan_trk_usd + amt, 2)
+        else:
+            conflict_cnt += 1
+            conflict_usd = round(conflict_usd + amt, 2)
 
     raw_fixes = [
         {
             "key": "pre_audit_billing",
-            "title": f"Block Carrier Overcharges, FX Padding & Duplicate Invoices (Led by {top_billing_carrier['carrier_name']})",
+            "title": f"Block Carrier Overcharges, FX Padding & Duplicate Invoices ({fix2_scope_label})",
             "category": "Billing overcharge",
             "savings_usd": billing_savings,
-            "exception_count": type_counts.get("Billing overcharge", 0),
+            "exception_count": len(fix2_rows),
             "action_plan": (
-                "Enforce automated rate-card & duplicate-invoice gate before AP payout; "
-                f"recover ${billing_savings:,.2f} across {type_counts.get('Billing overcharge', 0)} flagged invoices."
+                f"Hold over-rate, FX, duplicate & cancelled bills pre-payout: {fix2_breakdown_text} "
+                f"(${billing_savings:,.2f} across {len(fix2_rows)} flagged invoices)."
             ),
         },
         {
             "key": "sla_and_stall_intervention",
-            "title": f"24-Hour Proactive Hub Rescue & Enterprise SLA Routing ({top_sla_carrier['carrier_name']})",
+            "title": f"24-Hour Proactive Hub Rescue & SLA Routing ({fix1_scope_label})",
             "category": "SLA breach + Stalled shipment",
             "savings_usd": sla_and_stall_savings,
-            "exception_count": type_counts.get("SLA breach", 0) + type_counts.get("Stalled shipment", 0),
+            "exception_count": len(fix1_rows),
             "action_plan": (
-                f"Eliminate ${float(sla_row['ent_usd'] or 0.0):,.2f} in Enterprise SLA penalties "
-                f"({int(sla_row['ent_cnt'] or 0)} breaches) and rescue "
-                f"{type_counts.get('Stalled shipment', 0)} stalled shipments before crossing 48h."
+                f"Recover ${sla_and_stall_savings:,.2f} across {len(fix1_rows)} issues: "
+                f"${ent_usd:,.2f} Enterprise SLA ({len(fix1_ent_rows)} breaches), "
+                f"${std_usd:,.2f} Standard SLA ({len(fix1_std_rows)} breaches), "
+                f"and ${stall_usd:,.2f} stalled >48h ({len(fix1_stall_rows)} shipments)."
             ),
         },
         {
@@ -623,11 +677,12 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
             "title": "Enforce ERP Order-ID Validation & Status Sync Gate",
             "category": "Orphan or conflict",
             "savings_usd": orphan_conflict_savings,
-            "exception_count": type_counts.get("Orphan or conflict", 0),
+            "exception_count": len(fix3_rows),
             "action_plan": (
-                "Require valid ERP order_id before carrier label creation and stop warehouse dispatch on "
-                f"Cancelled orders (${orphan_conflict_savings:,.2f} across "
-                f"{type_counts.get('Orphan or conflict', 0)} exceptions)."
+                f"Block missing Order IDs & Cancelled dispatches across {len(fix3_rows)} issues: "
+                f"${orphan_inv_usd:,.2f} ({orphan_inv_cnt} orphan invoices), "
+                f"${orphan_trk_usd:,.2f} ({orphan_trk_cnt} orphan feeds), and "
+                f"${conflict_usd:,.2f} ({conflict_cnt} status conflicts)."
             ),
         },
     ]

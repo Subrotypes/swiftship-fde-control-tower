@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Mail, RefreshCw, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
 import { verifyGroundingText } from "../api";
-import type { DashboardPayload, GroundingResult } from "../types";
+import type { CarrierDisputeEmail, DashboardPayload, GroundingResult } from "../types";
 import { formatShortDate, formatUsd } from "../utils/format";
 
 interface DiagnosisEmailsTabProps {
@@ -9,12 +9,31 @@ interface DiagnosisEmailsTabProps {
 }
 
 export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
+  const { top_3_diagnoses, emails } = diagnosis;
+  const disputeOptions: CarrierDisputeEmail[] =
+    emails.carrier_disputes && emails.carrier_disputes.length > 0
+      ? emails.carrier_disputes
+      : [emails.carrier_dispute];
+
+  const [selectedCarrierCode, setSelectedCarrierCode] = useState<string>(
+    disputeOptions[0]?.carrier_code || emails.carrier_dispute.carrier_code
+  );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [sandboxText, setSandboxText] = useState(
     "Order ORD-1001 incurred an SLA breach penalty of $2,280.00 on invoice INV-3001 ($640.00)."
   );
   const [sandboxResult, setSandboxResult] = useState<GroundingResult | null>(null);
   const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    const valid = disputeOptions.some((d) => d.carrier_code === selectedCarrierCode);
+    if (!valid && disputeOptions[0]) {
+      setSelectedCarrierCode(disputeOptions[0].carrier_code);
+    }
+  }, [emails.carrier_dispute.carrier_code, disputeOptions.length]);
+
+  const activeCarrierDispute =
+    disputeOptions.find((d) => d.carrier_code === selectedCarrierCode) ?? emails.carrier_dispute;
 
   const copyText = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -31,8 +50,6 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
       setChecking(false);
     }
   };
-
-  const { top_3_diagnoses, emails } = diagnosis;
 
   return (
     <div className="space-y-5">
@@ -116,15 +133,19 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
         {[
           {
             key: "carrier",
-            data: emails.carrier_dispute,
-            badge: `${emails.carrier_dispute.item_count} Disputed Invoices`,
+            data: activeCarrierDispute,
+            badge: `${activeCarrierDispute.item_count} Disputed Invoices · ${formatUsd(
+              activeCarrierDispute.total_disputed_usd
+            )}`,
+            isCarrier: true,
           },
           {
             key: "customer",
             data: emails.customer_update,
             badge: `Order ${emails.customer_update.order_id}`,
+            isCarrier: false,
           },
-        ].map(({ key, data, badge }) => (
+        ].map(({ key, data, badge, isCarrier }) => (
           <div
             key={key}
             className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
@@ -139,6 +160,29 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">To: {data.recipient_name}</p>
+                {isCarrier && disputeOptions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label
+                      htmlFor="carrier-dispute-select"
+                      className="text-[11px] font-semibold text-slate-600"
+                    >
+                      Carrier:
+                    </label>
+                    <select
+                      id="carrier-dispute-select"
+                      aria-label="Select carrier for dispute email"
+                      value={activeCarrierDispute.carrier_code}
+                      onChange={(e) => setSelectedCarrierCode(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+                    >
+                      {disputeOptions.map((opt) => (
+                        <option key={opt.carrier_code} value={opt.carrier_code}>
+                          {opt.recipient_name} ({opt.item_count} bills · {formatUsd(opt.total_disputed_usd)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">

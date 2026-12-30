@@ -155,6 +155,18 @@ export interface IngestionRun {
   }>;
 }
 
+export interface CarrierDisputeEmail {
+  title: string;
+  recipient_name: string;
+  recipient_email: string;
+  carrier_code: string;
+  total_disputed_usd: number;
+  item_count: number;
+  subject: string;
+  body: string;
+  grounding: GroundingResult;
+}
+
 export interface DashboardPayload {
   summary: {
     as_of_utc: string;
@@ -169,17 +181,8 @@ export interface DashboardPayload {
   diagnosis: {
     top_3_diagnoses: RootCauseItem[];
     emails: {
-      carrier_dispute: {
-        title: string;
-        recipient_name: string;
-        recipient_email: string;
-        carrier_code: string;
-        total_disputed_usd: number;
-        item_count: number;
-        subject: string;
-        body: string;
-        grounding: GroundingResult;
-      };
+      carrier_dispute: CarrierDisputeEmail;
+      carrier_disputes?: CarrierDisputeEmail[];
       customer_update: {
         title: string;
         recipient_name: string;

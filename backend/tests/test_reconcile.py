@@ -46,10 +46,46 @@ def test_dollar_math_consistency_and_top_3_fixes(temp_db):
 
     sum_by_type = round(sum(x["total_usd"] for x in summary["by_exception_type"]), 2)
     sum_by_carrier = round(sum(x["total_usd"] for x in summary["by_carrier"]), 2)
-    assert abs(kpis["total_at_risk_usd"] - sum_by_type) < 0.02
-    assert abs(kpis["total_at_risk_usd"] - sum_by_carrier) < 0.02
+    count_by_type = sum(x["count"] for x in summary["by_exception_type"])
+    count_by_carrier = sum(x["count"] for x in summary["by_carrier"])
+
+    assert sum_by_type == kpis["total_at_risk_usd"]
+    assert sum_by_carrier == kpis["total_at_risk_usd"]
+    assert count_by_type == kpis["total_exceptions_count"]
+    assert count_by_carrier == kpis["total_exceptions_count"]
 
     fixes = summary["top_3_fixes"]
     assert len(fixes) == 3
     assert fixes[0]["rank"] == 1 and fixes[1]["rank"] == 2 and fixes[2]["rank"] == 3
     assert fixes[0]["savings_usd"] >= fixes[1]["savings_usd"] >= fixes[2]["savings_usd"]
+    assert round(sum(f["savings_usd"] for f in fixes), 2) == kpis["total_at_risk_usd"]
+    assert sum(f["exception_count"] for f in fixes) == kpis["total_exceptions_count"]
+
+
+def test_unassigned_carrier_orphan_and_post_simulation_invariants(temp_db):
+    from swiftship.pipeline import simulate_dirty_feed
+    from swiftship.reconcile import reconcile_all
+
+    _, conn = temp_db
+    # Inject an orphan invoice with empty/UNKNOWN carrier_code directly
+    conn.execute(
+        """
+        INSERT INTO invoices (
+            invoice_id, order_id, carrier_code, invoiced_usd,
+            raw_amount, raw_currency, fx_rate_used, invoice_ts,
+            raw_invoice_date, refund_claim_usd, raw_refund_claim, source_batch
+        ) VALUES ('INV-9999', 'ORD-9999', 'UNKNOWN', 310.00, '310.00', 'USD', 1.0, '2026-12-29T12:00:00Z', '2026-12-29T12:00:00Z', 0.0, '0', 'test_orphan')
+        """
+    )
+    conn.commit()
+    summary = reconcile_all(conn)
+    carrier_names = {c["carrier_code"]: c["carrier_name"] for c in summary["by_carrier"]}
+    assert carrier_names.get("UNKNOWN") == "Unassigned / Unknown Carrier"
+
+    simulate_dirty_feed(conn)
+    sim_summary = compute_financial_summary(conn)
+    kpis = sim_summary["kpis"]
+    assert round(sum(x["total_usd"] for x in sim_summary["by_carrier"]), 2) == kpis["total_at_risk_usd"]
+    assert round(sum(x["total_usd"] for x in sim_summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
+    assert sum(x["count"] for x in sim_summary["by_carrier"]) == kpis["total_exceptions_count"]
+    assert sum(x["count"] for x in sim_summary["by_exception_type"]) == kpis["total_exceptions_count"]

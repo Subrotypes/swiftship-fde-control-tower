@@ -17,15 +17,15 @@ The extra **$3,998.90** above manual estimates comes from hidden currency-conver
 | Problem Area | Monthly Impact | Volume | Primary Cause |
 | :--- | :---: | :---: | :--- |
 | **SLA Breaches** | **$7,284.30** | 11 orders (21.2% rate) | **Veloce Express** missed delivery deadlines on 5 Enterprise orders (**$6,487.50**) and 6 Standard orders (**$796.80**). |
-| **Billing Overcharges** | **$8,987.20** | 13 invoices | **Apex Freight** (**$8,057.20**) & **SwiftLine Cargo** (**$930.00**) billed above contracted rates, issued 4 duplicate bills, and billed 2 cancelled orders. |
+| **Billing Overcharges** | **$8,987.20** | 13 invoices | **Apex Freight** (**$8,057.20** across 11 bills) & **SwiftLine Cargo** (**$930.00** across 2 bills) billed above contracted rates, issued 4 duplicate bills, and billed 2 cancelled orders. |
 | **Stalled Shipments (>48h)** | **$2,859.00** | 5 shipments | **Veloce Express** shipments sat idle at sort hubs for 48+ hours with no outbound scan or proactive alert. |
-| **Orphans & Status Conflicts** | **$2,868.40** | 7 records | Invoices/tracking arrived for order IDs missing from the order book, or carriers delivered orders marked Cancelled. |
+| **Orphans & Status Conflicts** | **$2,868.40** | 7 records | 3 orphan invoices (**$1,730.00**), 2 orphan tracking streams (**$500.00**), and 2 cancelled/inverted dispatches (**$638.40**). |
 
 ### Monthly Savings Opportunity — Top 3 Ranked Fixes
 
-1. **Fix #1 — Proactive 24h Hub Rescue & Enterprise SLA Routing ($10,143.30/month):** Flag Veloce Express shipments stalled at 24 hours before they pass 48 hours, and route Enterprise shipments away from delayed sort hubs to eliminate **$6,487.50** in Enterprise SLA penalties and **$2,859.00** in expedite risk.
-2. **Fix #2 — Pre-Payment Invoice & Duplicate Gate ($8,987.20/month):** Automatically hold any carrier invoice that exceeds the contracted rate beyond rounding tolerance ($5 or 2%), duplicates a paid shipment, or bills a cancelled order—immediately recovering **$8,057.20** from Apex Freight alone.
-3. **Fix #3 — Order-ID & Cancellation Sync Gate ($2,868.40/month):** Require a valid ERP order ID before printing a carrier label and block warehouse pickup when an order is marked Cancelled.
+1. **Fix #1 — Proactive 24h Hub Rescue & SLA Routing ($10,143.30/month across 16 Veloce Express issues):** Eliminate **$6,487.50** in Enterprise SLA penalties (5 breaches), **$796.80** in Standard SLA exposure (6 breaches), and rescue 5 stalled shipments (**$2,859.00**) before crossing 48 hours.
+2. **Fix #2 — Pre-Payment Invoice & Duplicate Gate ($8,987.20/month across 13 invoices):** Hold over-contract, FX-padded, duplicate, and cancelled bills pre-payout—recovering **$8,057.20** across 11 Apex Freight bills and **$930.00** across 2 SwiftLine Cargo bills.
+3. **Fix #3 — Order-ID & Cancellation Sync Gate ($2,868.40/month across 7 exceptions):** Require a valid ERP order ID before dispatch and halt Cancelled shipments—eliminating **$1,730.00** (3 orphan invoices), **$500.00** (2 orphan tracking feeds), and **$638.40** (2 status conflicts).
 
 ---
 

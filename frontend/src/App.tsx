@@ -225,7 +225,7 @@ export default function App() {
   return (
     <div className="min-h-screen text-slate-900">
       {/* Top Sticky Executive Header */}
-      <header className="sticky top-0 z-30 border-b border-indigo-100/90 bg-white/85 backdrop-blur-lg">
+      <header className="no-print sticky top-0 z-30 border-b border-indigo-100/90 bg-white/85 backdrop-blur-lg">
         <div className="h-[3px] w-full bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-500" />
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
@@ -298,7 +298,7 @@ export default function App() {
         {/* Live Feedback Banner */}
         {banner && (
           <div
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xs ${
+            className={`no-print flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xs ${
               banner.kind === "success"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-950"
                 : banner.kind === "error"
@@ -327,35 +327,37 @@ export default function App() {
         )}
 
         {/* Row 1: 4 Executive KPIs */}
-        <KpiStrip
-          kpis={summary.kpis}
-          activeTypeFilter={typeFilter}
-          onJumpToQuarantine={() => setActiveTab("quarantine")}
-          onFilterType={(t) => {
-            setActiveTab("exceptions");
-            setTypeFilter(t);
-          }}
-        />
+        <div className="no-print space-y-5">
+          <KpiStrip
+            kpis={summary.kpis}
+            activeTypeFilter={typeFilter}
+            onJumpToQuarantine={() => setActiveTab("quarantine")}
+            onFilterType={(t) => {
+              setActiveTab("exceptions");
+              setTypeFilter(t);
+            }}
+          />
 
-        {/* Row 2: Visual Carrier / Problem Type Breakdown + Clickable Top 3 Fixes */}
-        <AnalyticsAndFixes
-          byCarrier={summary.by_carrier}
-          byType={summary.by_exception_type}
-          top3Fixes={summary.top_3_fixes}
-          activeCarrier={carrierFilter}
-          activeType={typeFilter}
-          onFilterCarrier={(code) => {
-            setActiveTab("exceptions");
-            setCarrierFilter((prev) => (prev === code ? "ALL" : code));
-          }}
-          onFilterType={(t) => {
-            setActiveTab("exceptions");
-            setTypeFilter((prev) => (prev === t ? "ALL" : t));
-          }}
-        />
+          {/* Row 2: Visual Carrier / Problem Type Breakdown + Clickable Top 3 Fixes */}
+          <AnalyticsAndFixes
+            byCarrier={summary.by_carrier}
+            byType={summary.by_exception_type}
+            top3Fixes={summary.top_3_fixes}
+            activeCarrier={carrierFilter}
+            activeType={typeFilter}
+            onFilterCarrier={(code) => {
+              setActiveTab("exceptions");
+              setCarrierFilter((prev) => (prev === code ? "ALL" : code));
+            }}
+            onFilterType={(t) => {
+              setActiveTab("exceptions");
+              setTypeFilter((prev) => (prev === t ? "ALL" : t));
+            }}
+          />
+        </div>
 
         {/* Row 3: Workspace Navigation Tabs */}
-        <nav className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-100/90 bg-white/90 p-1.5 shadow-sm backdrop-blur-xs">
+        <nav className="no-print inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-100/90 bg-white/90 p-1.5 shadow-sm backdrop-blur-xs">
           {[
             { id: "exceptions" as const, label: `Reconciliation & Side-by-Side (${exceptions.length})`, icon: Filter },
             { id: "diagnosis" as const, label: "Root Causes & Emails", icon: MailCheck },
@@ -442,6 +444,7 @@ export default function App() {
                       {t}
                     </option>
                   ))}
+                  <option value="SLA breach,Stalled shipment">SLA breach + Stalled shipment</option>
                 </select>
               </div>
 

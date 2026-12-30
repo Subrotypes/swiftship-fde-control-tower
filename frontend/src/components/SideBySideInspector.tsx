@@ -351,12 +351,35 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
             <div className="mt-3 space-y-2.5">
               {invoices.map((inv, idx) => {
                 const contracted = erp ? Number(erp.contracted_rate_usd) : 0;
-                const variance = erp ? inv.invoiced_usd - contracted : inv.invoiced_usd;
+                const variance = erp ? Number((inv.invoiced_usd - contracted).toFixed(2)) : inv.invoiced_usd;
+                const toleranceUsd = Number(Math.max(5.0, contracted * 0.02).toFixed(2));
+                const isDuplicate = idx > 0;
+                const isCancelled = erp?.order_status === "Cancelled";
+                const exceedsTol = Boolean(erp && !isDuplicate && !isCancelled && variance > toleranceUsd);
+                const isFlaggedBill = isDuplicate || isCancelled || exceedsTol;
+
+                let toleranceNote = "";
+                if (erp) {
+                  if (isDuplicate) {
+                    toleranceNote = `Duplicate bill — 100% disputed (primary invoice already recorded).`;
+                  } else if (isCancelled) {
+                    toleranceNote = `Cancelled ERP order — 100% billing disallowed under contract.`;
+                  } else if (exceedsTol) {
+                    toleranceNote = `Flagged: +${formatUsd(variance)} exceeds max($5.00, 2%) = ${formatUsd(toleranceUsd)} tolerance.`;
+                  } else if (variance > 0) {
+                    toleranceNote = `Accepted: +${formatUsd(variance)} variance is within FX/rounding tolerance <= ${formatUsd(toleranceUsd)} (max $5.00 or 2%).`;
+                  } else if (variance === 0) {
+                    toleranceNote = `Matched contracted rate ($0.00 variance · tolerance max($5.00, 2%) = ${formatUsd(toleranceUsd)}).`;
+                  } else {
+                    toleranceNote = `Accepted: billed ${formatUsd(Math.abs(variance))} below contracted rate (tolerance ${formatUsd(toleranceUsd)}).`;
+                  }
+                }
+
                 return (
                   <div
                     key={inv.invoice_id}
                     className={`rounded-xl border p-3 text-xs ${
-                      idx > 0 || variance > 5
+                      isFlaggedBill
                         ? "border-rose-200 bg-rose-50/50"
                         : "border-slate-200 bg-slate-50/60"
                     }`}
@@ -369,7 +392,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                       <span>
                         Original bill: <span className="font-mono">{inv.raw_currency} {inv.raw_amount}</span> (FX {inv.fx_rate_used})
                       </span>
-                      {idx > 0 && (
+                      {isDuplicate && (
                         <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                           DUPLICATE
                         </span>
@@ -379,19 +402,30 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                       Billed: {formatShortDate(inv.invoice_ts)}
                     </div>
                     {erp && (
-                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/70 pt-1.5 text-[11px]">
-                        <span className="text-slate-500">vs Agreed ({formatUsd(contracted)})</span>
-                        <span
-                          className={`font-bold tabular-nums ${
-                            idx > 0 || variance > 5 ? "text-rose-600" : "text-emerald-700"
+                      <div className="mt-2 space-y-1 border-t border-slate-200/70 pt-1.5">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500">vs Agreed ({formatUsd(contracted)})</span>
+                          <span
+                            className={`font-bold tabular-nums ${
+                              isFlaggedBill ? "text-rose-600" : "text-emerald-700"
+                            }`}
+                          >
+                            {isDuplicate
+                              ? `+${formatUsd(inv.invoiced_usd)} duplicate`
+                              : isCancelled
+                              ? `+${formatUsd(inv.invoiced_usd)} cancelled`
+                              : variance >= 0
+                              ? `+${formatUsd(variance)}`
+                              : `-${formatUsd(Math.abs(variance))}`}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-[10px] leading-snug font-medium ${
+                            isFlaggedBill ? "text-rose-700" : "text-slate-500"
                           }`}
                         >
-                          {idx > 0
-                            ? `+${formatUsd(inv.invoiced_usd)} duplicate`
-                            : variance >= 0
-                            ? `+${formatUsd(variance)}`
-                            : formatUsd(variance)}
-                        </span>
+                          {toleranceNote}
+                        </p>
                       </div>
                     )}
                     {inv.refund_claim_usd > 0 && (

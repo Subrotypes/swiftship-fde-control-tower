@@ -90,6 +90,104 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
     )
 
 
+def _build_carrier_dispute_email(carrier_code: str, total_overcharge: float, conn: sqlite3.Connection) -> dict[str, Any]:
+    """Build a strictly single-carrier dispute notice verified 100% against SQLite."""
+    default_name = "Unassigned / Unknown Carrier" if carrier_code in ("UNKNOWN", "") else carrier_code
+    carrier_info = CARRIER_METADATA.get(
+        carrier_code,
+        {"name": default_name, "billing_email": "billing@carrier.example.com", "ops_rep": "Carrier Billing Team"},
+    )
+
+    dispute_items = conn.execute(
+        """
+        SELECT e.order_id, e.impact_usd, e.summary, e.details_json
+        FROM exceptions e
+        WHERE e.exception_type = 'Billing overcharge' AND e.carrier_code = ?
+        ORDER BY e.impact_usd DESC, e.order_id ASC
+        """,
+        (carrier_code,),
+    ).fetchall()
+
+    dispute_total = round(sum(float(item["impact_usd"]) for item in dispute_items), 2)
+    if abs(dispute_total - round(float(total_overcharge), 2)) > 0.01:
+        dispute_total = round(float(total_overcharge), 2)
+
+    line_items_text = []
+    for item in dispute_items:
+        det = json.loads(item["details_json"])
+        inv_id = det.get("invoice_id", "N/A")
+        inv_usd = float(det.get("invoiced_usd", 0.0))
+        con_usd = float(det.get("contracted_rate_usd", 0.0))
+        kind = det.get("overcharge_kind", "above_contracted_rate")
+        impact_amt = float(item["impact_usd"])
+        if kind == "duplicate_invoice":
+            orig_id = det.get("original_invoice_id", "primary invoice")
+            line_items_text.append(
+                f"- Order {item['order_id']} | Invoice {inv_id} (Duplicate of {orig_id}): "
+                f"Contracted ${con_usd:,.2f} already billed; Duplicate Invoiced ${inv_usd:,.2f} -> Credit Due: ${impact_amt:,.2f}"
+            )
+        elif kind == "cancelled_order_billed":
+            line_items_text.append(
+                f"- Order {item['order_id']} | Invoice {inv_id} (Cancelled Order Billed): "
+                f"Cancelled in ERP (Agreed ${con_usd:,.2f}); Invoiced ${inv_usd:,.2f} -> Credit Due: ${impact_amt:,.2f}"
+            )
+        else:
+            line_items_text.append(
+                f"- Order {item['order_id']} | Invoice {inv_id} (Above Contracted Rate): "
+                f"Invoiced ${inv_usd:,.2f} vs. Contracted ${con_usd:,.2f} -> Credit Due: ${impact_amt:,.2f}"
+            )
+
+    carrier_email_subject = (
+        f"Formal Billing Dispute & Credit Memo Request (${dispute_total:,.2f}) — {carrier_info['name']}"
+    )
+    carrier_email_body = (
+        f"To: {carrier_info['ops_rep']} ({carrier_info['billing_email']})\n"
+        f"Subject: {carrier_email_subject}\n\n"
+        f"Hello {carrier_info['name']} Billing Team,\n\n"
+        f"Our automated three-way freight audit has identified {len(dispute_items)} billing discrepancies "
+        f"totalling ${dispute_total:,.2f} across recent shipments under our contracted rate agreement. "
+        f"We are placing the disputed variance amounts on payment hold pending credit memo issuance:\n\n"
+        + "\n".join(line_items_text)
+        + f"\n\nTotal Credit Requested: ${dispute_total:,.2f}\n\n"
+        "Please issue revised invoices or credit memos referencing the exact Invoice IDs and Order IDs above "
+        "within 5 business days so we can release undisputed balances promptly.\n\n"
+        "Regards,\n"
+        "SwiftShip Logistics — Freight Audit & Operations Team"
+    )
+    carrier_email_grounding = verify_text_grounding(carrier_email_body, conn)
+    return {
+        "title": "Carrier Dispute Notice",
+        "recipient_name": carrier_info["name"],
+        "recipient_email": carrier_info["billing_email"],
+        "carrier_code": carrier_code,
+        "total_disputed_usd": dispute_total,
+        "item_count": len(dispute_items),
+        "subject": carrier_email_subject,
+        "body": carrier_email_body,
+        "grounding": carrier_email_grounding,
+    }
+
+
+def _build_carrier_disputes(conn: sqlite3.Connection) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    carrier_rows = conn.execute(
+        """
+        SELECT carrier_code, COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS total_overcharge
+        FROM exceptions
+        WHERE exception_type = 'Billing overcharge'
+        GROUP BY carrier_code
+        ORDER BY total_overcharge DESC, carrier_code ASC
+        """
+    ).fetchall()
+    if not carrier_rows:
+        fallback = _build_carrier_dispute_email("APEX_FREIGHT", 0.0, conn)
+        return fallback, [fallback]
+    disputes = [
+        _build_carrier_dispute_email(r["carrier_code"], float(r["total_overcharge"]), conn)
+        for r in carrier_rows
+    ]
+    return disputes[0], disputes
+
+
 def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
     """Generate Top 3 grounded root causes and 2 ready-to-send emails from SQLite."""
     top_exc_rows = conn.execute(
@@ -166,65 +264,7 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
             }
         )
 
-    # --- Email 1: Ready-to-Send Carrier Dispute Notice ---
-    top_carrier_row = conn.execute(
-        """
-        SELECT carrier_code, COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS total_overcharge
-        FROM exceptions
-        WHERE exception_type = 'Billing overcharge'
-        GROUP BY carrier_code
-        ORDER BY total_overcharge DESC
-        LIMIT 1
-        """
-    ).fetchone()
-
-    dispute_carrier_code = top_carrier_row["carrier_code"] if top_carrier_row else "APEX_FREIGHT"
-    dispute_total = float(top_carrier_row["total_overcharge"]) if top_carrier_row else 0.0
-    carrier_info = CARRIER_METADATA.get(
-        dispute_carrier_code,
-        {"name": dispute_carrier_code, "billing_email": "billing@carrier.example.com", "ops_rep": "Carrier Billing Team"},
-    )
-
-    dispute_items = conn.execute(
-        """
-        SELECT e.order_id, e.impact_usd, e.summary, e.details_json
-        FROM exceptions e
-        WHERE e.exception_type = 'Billing overcharge' AND e.carrier_code = ?
-        ORDER BY e.impact_usd DESC, e.order_id ASC
-        """,
-        (dispute_carrier_code,),
-    ).fetchall()
-
-    line_items_text = []
-    for item in dispute_items:
-        det = json.loads(item["details_json"])
-        inv_id = det.get("invoice_id", "N/A")
-        inv_usd = float(det.get("invoiced_usd", 0.0))
-        con_usd = float(det.get("contracted_rate_usd", 0.0))
-        kind_label = det.get("overcharge_kind", "rate_overcharge").replace("_", " ").title()
-        line_items_text.append(
-            f"- Order {item['order_id']} | Invoice {inv_id} ({kind_label}): "
-            f"Invoiced ${inv_usd:,.2f} vs. Contracted ${con_usd:,.2f} -> Credit Due: ${float(item['impact_usd']):,.2f}"
-        )
-
-    carrier_email_subject = (
-        f"Formal Billing Dispute & Credit Memo Request (${dispute_total:,.2f}) — {carrier_info['name']}"
-    )
-    carrier_email_body = (
-        f"To: {carrier_info['ops_rep']} ({carrier_info['billing_email']})\n"
-        f"Subject: {carrier_email_subject}\n\n"
-        f"Hello {carrier_info['name']} Billing Team,\n\n"
-        f"Our automated three-way freight audit has identified {len(dispute_items)} billing discrepancies "
-        f"totalling ${dispute_total:,.2f} across recent shipments under our contracted rate agreement. "
-        f"We are placing the disputed variance amounts on payment hold pending credit memo issuance:\n\n"
-        + "\n".join(line_items_text)
-        + f"\n\nTotal Credit Requested: ${dispute_total:,.2f}\n\n"
-        "Please issue revised invoices or credit memos referencing the exact Invoice IDs and Order IDs above "
-        "within 5 business days so we can release undisputed balances promptly.\n\n"
-        "Regards,\n"
-        "SwiftShip Logistics — Freight Audit & Operations Team"
-    )
-    carrier_email_grounding = verify_text_grounding(carrier_email_body, conn)
+    primary_carrier_dispute, all_carrier_disputes = _build_carrier_disputes(conn)
 
     # --- Email 2: Ready-to-Send Customer Update Email ---
     top_cust_exc_row = conn.execute(
@@ -294,17 +334,8 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
     return {
         "top_3_diagnoses": top_3_diagnoses,
         "emails": {
-            "carrier_dispute": {
-                "title": "Carrier Dispute Notice",
-                "recipient_name": carrier_info["name"],
-                "recipient_email": carrier_info["billing_email"],
-                "carrier_code": dispute_carrier_code,
-                "total_disputed_usd": dispute_total,
-                "item_count": len(dispute_items),
-                "subject": carrier_email_subject,
-                "body": carrier_email_body,
-                "grounding": carrier_email_grounding,
-            },
+            "carrier_dispute": primary_carrier_dispute,
+            "carrier_disputes": all_carrier_disputes,
             "customer_update": {
                 "title": "Customer Proactive SLA Update",
                 "recipient_name": c_name,

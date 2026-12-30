@@ -63,6 +63,12 @@ def collect_grounding_facts(conn: sqlite3.Connection) -> dict[str, Any]:
     ).fetchall():
         valid_amounts.add(round(float(r["s"]), 2))
 
+    sla_stall_row = conn.execute(
+        "SELECT COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS s FROM exceptions WHERE exception_type IN ('SLA breach', 'Stalled shipment')"
+    ).fetchone()
+    if sla_stall_row:
+        valid_amounts.add(round(float(sla_stall_row["s"]), 2))
+
     tot_row = conn.execute("SELECT COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS s FROM exceptions").fetchone()
     if tot_row:
         valid_amounts.add(round(float(tot_row["s"]), 2))

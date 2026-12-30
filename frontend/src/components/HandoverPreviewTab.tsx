@@ -7,11 +7,11 @@ interface HandoverPreviewTabProps {
 }
 
 export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
-  const { kpis, top_3_fixes } = summary;
+  const { kpis, top_3_fixes, by_exception_type, by_carrier } = summary;
   const recoverableTotal = top_3_fixes.reduce((acc, f) => acc + f.savings_usd, 0);
 
   return (
-    <div className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="print-sheet space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-0.5 text-[11px] font-semibold text-indigo-700">
@@ -29,7 +29,7 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+            className="no-print inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
           >
             <Printer className="h-3.5 w-3.5" />
             Print / Save PDF
@@ -46,7 +46,7 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
       </div>
 
       {/* 1. Diagnosis */}
-      <section className="space-y-2.5">
+      <section className="space-y-3">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <TrendingUp className="h-4 w-4 text-rose-600" />
           1. Diagnosis: Where the Money Is Actually Going
@@ -55,16 +55,71 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
           SwiftShip estimated roughly $18,000/month in losses from disconnected spreadsheets. Reconciling{" "}
           <strong>{kpis.total_orders_count}</strong> customer orders uncovered an exact{" "}
           <strong>{formatUsd(kpis.total_at_risk_usd)}</strong> at risk across{" "}
-          <strong>{kpis.total_exceptions_count}</strong> verified exceptions—higher than manual estimates due to hidden currency-converted overcharges, duplicate invoices, and shipments left stalled over 48 hours.
+          <strong>{kpis.total_exceptions_count}</strong> verified exceptions—all 100% reconciled across problem categories and carriers:
         </p>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              By Problem Category ({kpis.total_exceptions_count} issues)
+            </div>
+            <table className="mt-2 w-full text-xs">
+              <tbody className="divide-y divide-slate-200/70">
+                {by_exception_type.map((t) => (
+                  <tr key={t.exception_type}>
+                    <td className="py-1 font-medium text-slate-800">{t.exception_type}</td>
+                    <td className="py-1 text-center text-slate-500 tabular-nums">{t.count}</td>
+                    <td className="py-1 text-right font-semibold text-slate-900 tabular-nums">
+                      {formatUsd(t.total_usd)}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-slate-300 font-bold text-slate-950">
+                  <td className="pt-1.5">Total Reconciled</td>
+                  <td className="pt-1.5 text-center tabular-nums">{kpis.total_exceptions_count}</td>
+                  <td className="pt-1.5 text-right tabular-nums">{formatUsd(kpis.total_at_risk_usd)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              By Carrier ({by_carrier.length} carriers)
+            </div>
+            <table className="mt-2 w-full text-xs">
+              <tbody className="divide-y divide-slate-200/70">
+                {by_carrier.map((c) => (
+                  <tr key={c.carrier_code}>
+                    <td className="py-1 font-medium text-slate-800">{c.carrier_name}</td>
+                    <td className="py-1 text-center text-slate-500 tabular-nums">{c.count}</td>
+                    <td className="py-1 text-right font-semibold text-slate-900 tabular-nums">
+                      {formatUsd(c.total_usd)}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-slate-300 font-bold text-slate-950">
+                  <td className="pt-1.5">Total Reconciled</td>
+                  <td className="pt-1.5 text-center tabular-nums">{kpis.total_exceptions_count}</td>
+                  <td className="pt-1.5 text-right tabular-nums">{formatUsd(kpis.total_at_risk_usd)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
           {top_3_fixes.map((f) => (
             <div key={f.key} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-              <div className="text-[11px] font-bold text-slate-500">Fix #{f.rank}</div>
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                <span>Fix #{f.rank}</span>
+                <span>{f.exception_count} issues</span>
+              </div>
               <div className="mt-1 text-xs font-semibold leading-snug text-slate-900">{f.title}</div>
               <div className="mt-1.5 text-sm font-bold text-emerald-700 tabular-nums">
                 {formatUsd(f.savings_usd)}/mo
               </div>
+              <p className="mt-1 text-[11px] leading-snug text-slate-600">{f.action_plan}</p>
             </div>
           ))}
         </div>

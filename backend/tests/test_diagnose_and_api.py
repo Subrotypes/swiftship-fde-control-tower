@@ -23,10 +23,24 @@ def test_part_c_diagnoses_and_emails_grounded(temp_db):
         assert item["engine_meta"]["grounding"]["passed"] is True
 
     carrier_email = diag["emails"]["carrier_dispute"]
+    carrier_disputes = diag["emails"]["carrier_disputes"]
     customer_email = diag["emails"]["customer_update"]
     assert carrier_email["grounding"]["passed"] is True
     assert customer_email["grounding"]["passed"] is True
     assert "$" in carrier_email["body"] and "$" in customer_email["body"]
+    # Every carrier with Billing overcharge gets its own strictly scoped email whose sums match Billing overcharges
+    assert len(carrier_disputes) >= 2
+    for d_mail in carrier_disputes:
+        assert d_mail["grounding"]["passed"] is True
+        assert d_mail["carrier_code"] in {"APEX_FREIGHT", "SWIFTLINE_CARGO"} or d_mail["item_count"] > 0
+        # Zero foreign carrier overcharge orders leaked into Apex Freight email
+        if d_mail["carrier_code"] == "APEX_FREIGHT":
+            assert "ORD-1020" not in d_mail["body"]
+            assert "ORD-1049" not in d_mail["body"]
+            assert d_mail["item_count"] == 11
+            assert d_mail["total_disputed_usd"] == 8057.20
+    assert round(sum(d["total_disputed_usd"] for d in carrier_disputes), 2) == 8987.20
+    assert sum(d["item_count"] for d in carrier_disputes) == 13
 
 
 def test_grounding_checker_catches_hallucinated_id_and_dollar(temp_db):
