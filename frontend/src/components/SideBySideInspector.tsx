@@ -94,9 +94,9 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xs">
       {/* Header Banner */}
-      <div className="border-b border-slate-200 bg-slate-50/70 p-5">
+      <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50/90 via-indigo-50/40 to-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +207,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
       {/* 3-Column Side-by-Side System Records */}
       <div className="grid grid-cols-1 divide-y divide-slate-200 xl:grid-cols-3 xl:divide-x xl:divide-y-0">
         {/* System 1: ERP Order Export */}
-        <div className="p-4">
+        <div className="border-t-2 border-t-indigo-500 p-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <Database className="h-3.5 w-3.5 text-indigo-600" />
@@ -282,7 +282,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
         </div>
 
         {/* System 2: Carrier Tracking Webhooks */}
-        <div className="p-4">
+        <div className="border-t-2 border-t-amber-500 p-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <Truck className="h-3.5 w-3.5 text-amber-600" />
@@ -333,7 +333,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
         </div>
 
         {/* System 3: Billing & Invoice Ledger */}
-        <div className="p-4">
+        <div className="border-t-2 border-t-rose-500 p-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <Receipt className="h-3.5 w-3.5 text-rose-600" />

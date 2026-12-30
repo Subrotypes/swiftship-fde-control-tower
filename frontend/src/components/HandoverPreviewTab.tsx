@@ -34,11 +34,11 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
             <Printer className="h-3.5 w-3.5" />
             Print / Save PDF
           </button>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+          <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 px-4 py-2.5 text-right text-white shadow-md shadow-emerald-500/20">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-50">
               Verified Monthly Opportunity
             </div>
-            <div className="text-xl font-bold text-emerald-900 tabular-nums">
+            <div className="text-xl font-bold tabular-nums">
               {formatUsd(recoverableTotal)}
             </div>
           </div>
