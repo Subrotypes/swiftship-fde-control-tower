@@ -59,7 +59,7 @@ export function SideBySideInspector({
 
   if (loading) {
     return (
-      <div className="flex h-full min-h-[520px] items-center justify-center rounded-xl border border-[#E2E8F0] bg-white p-8">
+      <div className="flex h-full min-h-[520px] items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-white p-8">
         <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#64748B]">
           <RefreshCw className="h-4 w-4 animate-spin text-[#4F46E5]" />
           Loading order, tracking, and invoice records…
@@ -86,21 +86,27 @@ export function SideBySideInspector({
 
   if (!isOrderMode && !detail) {
     return (
-      <div className="flex h-full min-h-[520px] flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
+      <div className="flex h-full min-h-[520px] flex-col items-center justify-center rounded-[10px] border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
           <Database className="h-5 w-5" />
         </div>
-        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">Select an item from the list</h3>
+        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">Select an item from the queue</h3>
         <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-[#64748B]">
-          Compare the original ERP order, carrier tracking scans, and billing invoice side by side.
+          Compare the original ERP order, chronological tracking events, and carrier billing ledger side by side.
         </p>
       </div>
     );
   }
 
   const orderId = isOrderMode ? orderDetail.order_id : activeException!.order_id;
-  const customerName = isOrderMode ? orderDetail.customer_name : activeException!.customer_name;
-  const customerTier = isOrderMode ? orderDetail.customer_tier : activeException!.customer_tier;
+  // Bug fix: prefer erp_record.customer_name (because GET /api/exceptions/{id} omits joined customer_name);
+  // only show "Unmatched ERP (Orphan)" when there is genuinely no matching ERP record.
+  const resolvedErpName = erp?.customer_name ? String(erp.customer_name) : null;
+  const fallbackName = isOrderMode ? orderDetail.customer_name : activeException!.customer_name;
+  const customerName =
+    resolvedErpName || fallbackName || (erp ? `Order ${orderId}` : "Unmatched ERP (Orphan)");
+  const customerTier =
+    erp?.customer_tier || (isOrderMode ? orderDetail.customer_tier : activeException!.customer_tier);
   const carrierName = isOrderMode ? orderDetail.carrier_name : activeException!.carrier_name;
   const isCleanOrder = isOrderMode && orderDetail.exceptions.length === 0;
 
@@ -131,593 +137,627 @@ export function SideBySideInspector({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-      {/* Header Banner */}
-      <div className="border-b border-[#E2E8F0] bg-[#F8FAFC]/70 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-bold text-[#0F172A]">
-                {customerName || "Unmatched ERP"}
-              </span>
-              <span className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[12px] font-semibold text-[#0F172A] tabular-nums">
+    <div className="overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-white">
+      {/* Sticky Top Action Bar */}
+      <div className="sticky top-14 z-10 border-b border-[#E2E8F0] bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="text-[15px] font-semibold text-[#0F172A]">
+              {customerName}
+              <span className="mx-1.5 text-[#CBD5E1]">·</span>
+              <span className="font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
                 {orderId}
               </span>
-              {isCleanOrder ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-semibold text-[#059669]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Verified Clean
-                </span>
-              ) : (
-                activeException && (
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
-                      EXCEPTION_BADGE_MAP[activeException.exception_type] ||
-                      "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                    }`}
-                  >
-                    {activeException.exception_type}
-                  </span>
-                )
-              )}
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${
-                  TIER_BADGE_MAP[customerTier] || TIER_BADGE_MAP.Unknown
-                }`}
-              >
-                {activeException?.tier_flag || customerTier}
-              </span>
-              {resMeta && (
-                <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${resMeta.cls}`}
-                >
-                  {resMeta.label}
-                </span>
-              )}
-            </div>
-
-            {/* Multi-Exception Switcher when inspecting an Order with multiple exceptions */}
-            {isOrderMode && orderDetail.exceptions.length > 1 && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wide">
-                  {orderDetail.exceptions.length} linked issues:
-                </span>
-                {orderDetail.exceptions.map((linked) => {
-                  const isCurrent = linked.exception_id === activeException?.exception_id;
-                  return (
-                    <button
-                      key={linked.exception_id}
-                      type="button"
-                      onClick={() => setSelectedOrderExcId(linked.exception_id)}
-                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-all duration-150 tabular-nums ${
-                        isCurrent
-                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
-                          : "border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#4F46E5]"
-                      }`}
-                    >
-                      {linked.exception_type} · {formatUsd(linked.impact_usd)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
+            </h2>
             {isCleanOrder ? (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-[12px] text-[#065F46]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                <span>
-                  All 3 systems match cleanly: ERP order promise, chronological tracking delivery, and carrier billing within contracted tolerance (max $5.00 or 2%). No remediation required.
-                </span>
-              </div>
+              <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[12px] font-semibold text-[#065F46]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
+                Verified Clean
+              </span>
             ) : (
               activeException && (
-                <>
-                  <p className="mt-2.5 text-[13px] leading-relaxed text-[#0F172A]">
-                    {activeException.summary}
-                  </p>
-                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF]/70 px-3 py-2 text-[12px] text-[#312E81]">
-                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#4F46E5]" />
-                    <span>{recommendedHint}</span>
-                  </div>
-                </>
+                <span
+                  className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[12px] font-semibold ${
+                    EXCEPTION_BADGE_MAP[activeException.exception_type] ||
+                    "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                  }`}
+                >
+                  {activeException.exception_type}
+                </span>
               )
+            )}
+            <span
+              className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[11px] font-semibold ${
+                TIER_BADGE_MAP[customerTier] || TIER_BADGE_MAP.Unknown
+              }`}
+            >
+              {activeException?.tier_flag || customerTier}
+            </span>
+            {resMeta && (
+              <span
+                className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[11px] font-semibold ${resMeta.cls}`}
+              >
+                {resMeta.label}
+              </span>
             )}
           </div>
 
-          <div
-            className={`shrink-0 rounded-xl border bg-white px-4 py-3 text-right ${
-              isCleanOrder ? "border-[#A7F3D0]" : "border-[#FECDD3]"
-            }`}
-          >
-            <div className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
-              {isOrderMode && !isCleanOrder && orderDetail.exceptions.length > 1
-                ? "Order Total Risk"
-                : "Dollar Exposure"}
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-[11px] font-medium text-[#64748B]">
+                {isOrderMode && !isCleanOrder && orderDetail.exceptions.length > 1
+                  ? "Order Exposure"
+                  : "Exposure"}
+              </div>
+              <div
+                className={`font-mono text-[18px] leading-tight font-bold tabular-nums ${
+                  isCleanOrder ? "text-[#059669]" : "text-[#E11D48]"
+                }`}
+              >
+                {isCleanOrder
+                  ? "$0.00"
+                  : formatUsd(isOrderMode ? orderDetail.total_impact_usd : activeException?.impact_usd)}
+              </div>
             </div>
-            <div
-              className={`mt-0.5 font-mono text-[22px] font-bold tabular-nums ${
-                isCleanOrder ? "text-[#059669]" : "text-[#E11D48]"
-              }`}
-            >
-              {isCleanOrder
-                ? "$0.00"
-                : formatUsd(isOrderMode ? orderDetail.total_impact_usd : activeException?.impact_usd)}
-            </div>
-            <div className="mt-0.5 text-[12px] font-medium text-[#64748B]">{carrierName}</div>
           </div>
         </div>
 
-        {/* Ops Workflow Action Bar saved to Audit Log (shown when exception exists) */}
+        {/* Sticky Ops Actions & Audit Note Input */}
         {activeException && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-3">
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Add optional note for your team (saved to Audit Log)…"
-              className="min-w-[220px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
+              placeholder="Optional note for Audit Log…"
+              className="min-w-[180px] flex-1 rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#4F46E5] focus:bg-white focus:ring-1 focus:ring-[#4F46E5] focus:outline-none"
             />
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={() => triggerAction("Approve Dispute")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#047857] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#059669] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
             >
               {busyAction === "Approve Dispute" ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <CheckCircle2 className="h-3.5 w-3.5" />
               )}
-              Approve Dispute
+              <span>Approve Dispute</span>
             </button>
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={() => triggerAction("Mark Resolved")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#1E293B] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B1120] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
             >
               {busyAction === "Mark Resolved" && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-              Mark Resolved
+              <span>Mark Resolved</span>
             </button>
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={() => triggerAction("Escalate")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-[13px] font-semibold text-[#D97706] transition-all duration-150 hover:bg-[#FEF3C7] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#FECDD3] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#E11D48] transition-colors duration-150 hover:bg-[#FFF1F2] disabled:opacity-50"
             >
               {busyAction === "Escalate" ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Flag className="h-3.5 w-3.5" />
               )}
-              Escalate
+              <span>Escalate</span>
             </button>
             {activeException.resolution_status !== "open" && (
               <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => triggerAction("Reopen")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-all duration-150 hover:bg-[#F8FAFC] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC] disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reopen
+                <span>Reopen</span>
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* 3-Column Side-by-Side System Comparison */}
-      <div className="grid grid-cols-1 divide-y divide-[#E2E8F0] xl:grid-cols-3 xl:divide-x xl:divide-y-0">
-        {/* Panel 1: ERP Order Export */}
-        <div className="p-4">
-          <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2.5">
-            <span className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
-              <Database className="h-4 w-4 text-[#4F46E5]" />
-              1. Original Order (ERP)
-            </span>
-            <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
-              Promise
-            </span>
-          </div>
-
-          {erp ? (
-            <dl className="mt-3.5 space-y-2.5 text-[13px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[#64748B]">Customer</dt>
-                <dd className="text-right font-semibold text-[#0F172A]">{erp.customer_name}</dd>
-              </div>
-
-              <div
-                className={`flex items-center justify-between gap-2 ${
-                  isCancelledOrder
-                    ? "rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5"
-                    : ""
-                }`}
-              >
-                <dt className={isCancelledOrder ? "font-semibold text-[#E11D48]" : "text-[#64748B]"}>
-                  Tier &amp; Status
-                </dt>
-                <dd className="flex items-center gap-1.5 font-medium text-[#0F172A]">
-                  <span>{erp.customer_tier} ·</span>
-                  <span
-                    className={
-                      isCancelledOrder
-                        ? "rounded bg-[#E11D48] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
-                        : "font-semibold text-[#059669]"
-                    }
-                  >
-                    {erp.order_status}
-                  </span>
-                </dd>
-              </div>
-
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[#64748B]">Carrier</dt>
-                <dd className="font-mono text-[12px] font-medium text-[#0F172A]">{erp.carrier_code}</dd>
-              </div>
-
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[#64748B]">Order Value</dt>
-                <dd className="font-mono font-semibold text-[#0F172A] tabular-nums">
-                  {formatUsd(erp.order_value_usd)}
-                </dd>
-              </div>
-
-              <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-[#64748B]">Agreed Rate</dt>
-                <dd className="font-mono font-bold text-[#059669] tabular-nums">
-                  {formatUsd(erp.contracted_rate_usd)}
-                </dd>
-              </div>
-
-              {/* Promised Delivery Highlight Box */}
-              <div
-                className={`rounded-xl border p-3 ${
-                  isSlaBreach || isStalled
-                    ? "border-[#FECDD3] bg-[#FFF1F2]"
-                    : isCleanOrder
-                    ? "border-[#A7F3D0] bg-[#ECFDF5]/50"
-                    : "border-[#E2E8F0] bg-[#F8FAFC]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[11px] font-semibold tracking-wide uppercase ${
-                      isSlaBreach || isStalled
-                        ? "text-[#E11D48]"
-                        : isCleanOrder
-                        ? "text-[#059669]"
-                        : "text-[#64748B]"
+      {/* Inspector Body */}
+      <div className="flex flex-col gap-5 bg-[#F8FAFC]/50 p-5">
+        {/* Multi-Issue Order Pills & Finding Summary */}
+        <div className="flex flex-col gap-2.5">
+          {isOrderMode && orderDetail.exceptions.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
+                {orderDetail.exceptions.length} linked issues:
+              </span>
+              {orderDetail.exceptions.map((linked) => {
+                const isCurrent = linked.exception_id === activeException?.exception_id;
+                return (
+                  <button
+                    key={linked.exception_id}
+                    type="button"
+                    onClick={() => setSelectedOrderExcId(linked.exception_id)}
+                    className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors duration-150 tabular-nums ${
+                      isCurrent
+                        ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                        : "border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#4F46E5]"
                     }`}
                   >
-                    Promised Delivery
-                  </span>
-                  {(isSlaBreach || isStalled) && (
-                    <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                      {isSlaBreach ? "Missed Deadline" : "SLA At Risk"}
-                    </span>
-                  )}
-                  {isCleanOrder && (
-                    <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                      Promise Met
-                    </span>
-                  )}
-                </div>
-                <div
-                  className={`mt-1 font-mono text-[13px] font-bold tabular-nums ${
-                    isSlaBreach || isStalled ? "text-[#E11D48]" : "text-[#0F172A]"
-                  }`}
-                  title={erp.promised_ts}
-                >
-                  {formatShortDate(erp.promised_ts)}
-                </div>
-                <div className="mt-1 text-[11px] text-[#64748B]">
-                  Raw ERP value: <span className="font-mono">{erp.raw_promised_date}</span>
-                </div>
-              </div>
-
-              <div className="font-mono text-[11px] text-[#64748B] tabular-nums" title={erp.created_ts}>
-                Created: {formatShortDate(erp.created_ts)}
-              </div>
-            </dl>
-          ) : (
-            <div className="mt-3.5 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-3.5 text-[13px] text-[#9F1239]">
-              <div className="flex items-center gap-1.5 font-semibold text-[#E11D48]">
-                <FileWarning className="h-4 w-4 shrink-0" />
-                No Matching ERP Order
-              </div>
-              <p className="mt-1.5 text-[12px] leading-relaxed">
-                Order <span className="font-mono font-bold text-[#0F172A]">{orderId}</span> is missing from ERP exports. Held safely for verification instead of being dropped.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Panel 2: Carrier Tracking Webhooks */}
-        <div className="p-4">
-          <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2.5">
-            <span className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
-              <Truck className="h-4 w-4 text-[#2563EB]" />
-              2. Carrier Tracking ({tracking.length})
-            </span>
-            {out_of_order_detected && (
-              <span
-                className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#D97706]"
-                title="Webhooks arrived out of sequence and were automatically sorted chronologically"
-              >
-                Auto-sorted
-              </span>
-            )}
-          </div>
-
-          {tracking.length === 0 ? (
-            <div className="mt-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
-              No carrier tracking updates received for this shipment yet.
-            </div>
-          ) : (
-            <ol className="mt-3.5 space-y-2.5">
-              {tracking.map((evt, idx) => {
-                const isLast = idx === tracking.length - 1;
-                const evtMs = new Date(evt.event_ts).getTime();
-                const isLateDelivery =
-                  evt.status === "Delivered" &&
-                  !Number.isNaN(promisedMs) &&
-                  !Number.isNaN(evtMs) &&
-                  evtMs > promisedMs;
-                const isOnTimeDelivery =
-                  evt.status === "Delivered" &&
-                  !Number.isNaN(promisedMs) &&
-                  !Number.isNaN(evtMs) &&
-                  evtMs <= promisedMs;
-                const isDelayScan = evt.status === "Delayed";
-                const isStalledLastScan = isStalled && isLast && evt.status !== "Delivered";
-                const isActiveAfterCancel = isOrphanOrConflict && isCancelledOrder && isLast;
-
-                const isHighlighted =
-                  isLateDelivery || isDelayScan || isStalledLastScan || isActiveAfterCancel;
-
-                const dotColor =
-                  isLateDelivery || isDelayScan || isActiveAfterCancel
-                    ? "bg-[#E11D48]"
-                    : isStalledLastScan
-                    ? "bg-[#2563EB]"
-                    : evt.status === "Delivered"
-                    ? "bg-[#059669]"
-                    : "bg-[#64748B]";
-
-                const highlightCardClass = isStalledLastScan
-                  ? "rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5"
-                  : isHighlighted
-                  ? "rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-2.5"
-                  : isCleanOrder && isOnTimeDelivery
-                  ? "rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/60 p-2.5"
-                  : "";
-
-                return (
-                  <li key={evt.event_id} className="relative pl-4 text-[13px]">
-                    {!isLast && (
-                      <span className="absolute top-3 left-[4.5px] h-full w-px bg-[#E2E8F0]" />
-                    )}
-                    <span className={`absolute top-2 left-0 h-2.5 w-2.5 rounded-full ${dotColor}`} />
-                    <div className={highlightCardClass}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#0F172A]">{evt.status}</span>
-                          {isLateDelivery && (
-                            <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                              Late vs Promise
-                            </span>
-                          )}
-                          {isCleanOrder && isOnTimeDelivery && (
-                            <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                              On Time
-                            </span>
-                          )}
-                          {isDelayScan && (
-                            <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                              Delayed Scan
-                            </span>
-                          )}
-                          {isStalledLastScan && (
-                            <span className="rounded bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                              Silent 48h+
-                            </span>
-                          )}
-                          {isActiveAfterCancel && (
-                            <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                              Active Scan on Cancelled
-                            </span>
-                          )}
-                        </div>
-                        <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                          {evt.event_id}
-                        </span>
-                      </div>
-                      <div
-                        className={`mt-0.5 font-mono text-[12px] font-medium tabular-nums ${
-                          isHighlighted
-                            ? isStalledLastScan
-                              ? "font-semibold text-[#2563EB]"
-                              : "font-semibold text-[#E11D48]"
-                            : isCleanOrder && isOnTimeDelivery
-                            ? "font-semibold text-[#059669]"
-                            : "text-[#0F172A]"
-                        }`}
-                        title={evt.event_ts}
-                      >
-                        {formatShortDate(evt.event_ts)}
-                      </div>
-                      <div className="mt-0.5 text-[12px] text-[#64748B]">
-                        {evt.location} — {evt.notes}
-                      </div>
-                    </div>
-                  </li>
+                    {linked.exception_type} · {formatUsd(linked.impact_usd)}
+                  </button>
                 );
               })}
-            </ol>
+            </div>
+          )}
+
+          {isCleanOrder ? (
+            <div className="flex items-start gap-2.5 rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-[13px] text-[#065F46]">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+              <span>
+                All 3 systems match cleanly: ERP order promise, chronological tracking delivery, and carrier billing within contracted tolerance (max $5.00 or 2%). No remediation required.
+              </span>
+            </div>
+          ) : (
+            activeException && (
+              <div className="flex flex-col gap-2 rounded-[8px] border border-[#E2E8F0] bg-white px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-[#0F172A]">
+                    Automated Audit Finding · {carrierName}
+                  </span>
+                  <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                    {activeException.exception_id}
+                  </span>
+                </div>
+                <p className="text-[13px] leading-[19px] text-[#334155]">{activeException.summary}</p>
+                <div className="flex items-start gap-2 rounded-[6px] border border-[#E0E7FF] bg-[#EEF2FF]/70 px-3 py-2 text-[12px] text-[#312E81]">
+                  <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
+                  <span>{recommendedHint}</span>
+                </div>
+              </div>
+            )
           )}
         </div>
 
-        {/* Panel 3: Billing & Invoice Ledger */}
-        <div className="p-4">
-          <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2.5">
-            <span className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A]">
-              <Receipt className="h-4 w-4 text-[#D97706]" />
-              3. Billing Ledger ({invoices.length})
-            </span>
-            <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
-              USD Converted
-            </span>
-          </div>
+        {/* 3-Column Comparison Cards */}
+        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-3">
+          {/* Panel 1: Original Order (ERP) */}
+          <article className="flex h-full flex-col gap-3 rounded-[10px] border border-[#E2E8F0] bg-white p-4">
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
+                  <Database className="h-4 w-4 text-[#4F46E5]" />
+                  <span>1. Original Order (ERP)</span>
+                </h3>
+                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{orderId}</span>
+              </div>
+              <span className="rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+                Promise
+              </span>
+            </header>
 
-          {invoices.length === 0 ? (
-            <div className="mt-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
-              No carrier invoice linked to <span className="font-mono text-[#0F172A]">{orderId}</span> yet.
-            </div>
-          ) : (
-            <div className="mt-3.5 space-y-2.5">
-              {invoices.map((inv, idx) => {
-                const contracted = erp ? Number(erp.contracted_rate_usd) : 0;
-                const variance = erp ? Number((inv.invoiced_usd - contracted).toFixed(2)) : inv.invoiced_usd;
-                const toleranceUsd = Number(Math.max(5.0, contracted * 0.02).toFixed(2));
-                const isDuplicate = idx > 0;
-                const isCancelled = erp?.order_status === "Cancelled";
-                const exceedsTol = Boolean(erp && !isDuplicate && !isCancelled && variance > toleranceUsd);
-                const isFlaggedBill = isDuplicate || isCancelled || exceedsTol;
-                const isOrphanBill = !erp && isOrphanOrConflict;
+            {erp ? (
+              <dl className="flex flex-col gap-2.5 text-[13px]">
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-[#64748B]">Customer</dt>
+                  <dd className="text-right font-semibold text-[#0F172A]">{erp.customer_name}</dd>
+                </div>
 
-                let toleranceNote = "";
-                if (erp) {
-                  if (isDuplicate) {
-                    toleranceNote = `Duplicate bill — 100% disputed (primary invoice already recorded).`;
-                  } else if (isCancelled) {
-                    toleranceNote = `Cancelled ERP order — 100% billing disallowed under contract.`;
-                  } else if (exceedsTol) {
-                    toleranceNote = `Flagged: +${formatUsd(variance)} exceeds max($5.00, 2%) = ${formatUsd(toleranceUsd)} tolerance.`;
-                  } else if (variance > 0) {
-                    toleranceNote = `Accepted: +${formatUsd(variance)} variance is within FX/rounding tolerance <= ${formatUsd(toleranceUsd)} (max $5.00 or 2%).`;
-                  } else if (variance === 0) {
-                    toleranceNote = `Matched contracted rate ($0.00 variance · tolerance max($5.00, 2%) = ${formatUsd(toleranceUsd)}).`;
-                  } else {
-                    toleranceNote = `Accepted: billed ${formatUsd(Math.abs(variance))} below contracted rate (tolerance ${formatUsd(toleranceUsd)}).`;
-                  }
-                }
+                <div
+                  className={`flex items-center justify-between gap-2 ${
+                    isCancelledOrder
+                      ? "rounded-[6px] border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-1.5"
+                      : ""
+                  }`}
+                >
+                  <dt className={isCancelledOrder ? "font-semibold text-[#9F1239]" : "text-[#64748B]"}>
+                    Tier &amp; Status
+                  </dt>
+                  <dd className="flex items-center gap-1.5 font-medium text-[#0F172A]">
+                    <span>{erp.customer_tier} ·</span>
+                    <span
+                      className={
+                        isCancelledOrder
+                          ? "rounded bg-[#E11D48] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
+                          : "font-semibold text-[#059669]"
+                      }
+                    >
+                      {erp.order_status}
+                    </span>
+                  </dd>
+                </div>
 
-                const cardSurface =
-                  isDuplicate || isCancelled || isOrphanBill
-                    ? "border-[#FECDD3] bg-[#FFF1F2]/75"
-                    : exceedsTol
-                    ? "border-[#FDE68A] bg-[#FFFBEB]/80"
-                    : isCleanOrder
-                    ? "border-[#A7F3D0] bg-[#ECFDF5]/40"
-                    : "border-[#E2E8F0] bg-[#F8FAFC]";
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-[#64748B]">Carrier Code</dt>
+                  <dd className="font-mono text-[12px] font-medium text-[#0F172A]">{erp.carrier_code}</dd>
+                </div>
 
-                return (
-                  <div key={inv.invoice_id} className={`rounded-xl border p-3.5 text-[13px] ${cardSurface}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[13px] font-bold text-[#0F172A] tabular-nums">
-                        {inv.invoice_id}
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-[#64748B]">Order Value</dt>
+                  <dd className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                    {formatUsd(erp.order_value_usd)}
+                  </dd>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-[#64748B]">Agreed Rate</dt>
+                  <dd className="font-mono font-bold text-[#059669] tabular-nums">
+                    {formatUsd(erp.contracted_rate_usd)}
+                  </dd>
+                </div>
+
+                <div
+                  className={`rounded-[8px] border p-3 ${
+                    isSlaBreach || isStalled
+                      ? "border-[#FECDD3] bg-[#FFF1F2]"
+                      : isCleanOrder
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/60"
+                      : "border-[#E2E8F0] bg-[#F8FAFC]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[11px] font-semibold tracking-wide uppercase ${
+                        isSlaBreach || isStalled
+                          ? "text-[#9F1239]"
+                          : isCleanOrder
+                          ? "text-[#065F46]"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      Promised Delivery
+                    </span>
+                    {(isSlaBreach || isStalled) && (
+                      <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                        {isSlaBreach ? "Missed Deadline" : "SLA At Risk"}
                       </span>
-                      <span
-                        className={`font-mono text-[14px] font-bold tabular-nums ${
-                          isFlaggedBill || isOrphanBill ? "text-[#E11D48]" : "text-[#0F172A]"
-                        }`}
-                      >
-                        {formatUsd(inv.invoiced_usd)}
-                      </span>
-                    </div>
-
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#64748B]">
-                      <span>
-                        Raw:{" "}
-                        <span className="font-mono font-medium text-[#0F172A] tabular-nums">
-                          {inv.raw_currency} {inv.raw_amount}
-                        </span>{" "}
-                        <span className="font-mono tabular-nums">(FX {inv.fx_rate_used})</span>
-                      </span>
-                      {isDuplicate && (
-                        <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                          DUPLICATE
-                        </span>
-                      )}
-                      {exceedsTol && !isDuplicate && !isCancelled && isOvercharge && (
-                        <span className="rounded bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
-                          OVER RATE
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums" title={inv.invoice_ts}>
-                      Billed: {formatShortDate(inv.invoice_ts)}
-                    </div>
-
-                    {erp && (
-                      <div className="mt-2.5 space-y-1.5 border-t border-[#E2E8F0] pt-2">
-                        <div className="flex items-center justify-between text-[12px]">
-                          <span className="text-[#64748B]">
-                            vs Agreed (<span className="font-mono tabular-nums">{formatUsd(contracted)}</span>)
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[12px] font-bold tabular-nums ${
-                              isFlaggedBill
-                                ? exceedsTol && !isDuplicate && !isCancelled
-                                  ? "bg-[#FEF3C7] text-[#B45309]"
-                                  : "bg-[#FFE4E6] text-[#E11D48]"
-                                : "bg-[#ECFDF5] text-[#059669]"
-                            }`}
-                          >
-                            {isDuplicate
-                              ? `+${formatUsd(inv.invoiced_usd)} duplicate`
-                              : isCancelled
-                              ? `+${formatUsd(inv.invoiced_usd)} cancelled`
-                              : variance >= 0
-                              ? `+${formatUsd(variance)}`
-                              : `-${formatUsd(Math.abs(variance))}`}
-                          </span>
-                        </div>
-                        <p
-                          className={`text-[12px] leading-snug font-medium ${
-                            isFlaggedBill
-                              ? exceedsTol && !isDuplicate && !isCancelled
-                                ? "text-[#B45309]"
-                                : "text-[#E11D48]"
-                              : "text-[#059669]"
-                          }`}
-                        >
-                          {toleranceNote}
-                        </p>
-                      </div>
                     )}
-
-                    {inv.refund_claim_usd > 0 && (
-                      <div className="mt-2 flex items-center gap-1.5 font-mono text-[12px] font-semibold text-[#4F46E5] tabular-nums">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        Customer refund claim: {formatUsd(inv.refund_claim_usd)}
-                      </div>
+                    {isCleanOrder && (
+                      <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                        Promise Met
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <div
+                    className={`mt-1 font-mono text-[12px] font-bold tabular-nums ${
+                      isSlaBreach || isStalled ? "text-[#E11D48]" : "text-[#0F172A]"
+                    }`}
+                    title={erp.promised_ts}
+                  >
+                    {formatShortDate(erp.promised_ts)}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[#64748B]">
+                    Raw ERP: <span className="font-mono">{erp.raw_promised_date}</span>
+                  </div>
+                </div>
 
-          {/* Mini Audit Trail */}
-          {audit_history.length > 0 && (
-            <div className="mt-4 border-t border-[#E2E8F0] pt-3">
-              <div className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
-                Recent Decisions
+                <div className="font-mono text-[11px] text-[#64748B] tabular-nums" title={erp.created_ts}>
+                  Created: {formatShortDate(erp.created_ts)}
+                </div>
+              </dl>
+            ) : (
+              <div className="rounded-[8px] border border-[#FECDD3] bg-[#FFF1F2] p-3.5 text-[13px] text-[#9F1239]">
+                <div className="flex items-center gap-1.5 font-semibold text-[#E11D48]">
+                  <FileWarning className="h-4 w-4 shrink-0" />
+                  <span>No Matching ERP Order</span>
+                </div>
+                <p className="mt-1.5 text-[12px] leading-relaxed">
+                  Order <span className="font-mono font-bold text-[#0F172A]">{orderId}</span> is missing from ERP exports and held safely for review instead of being dropped.
+                </p>
               </div>
-              <ul className="mt-2 space-y-1.5">
-                {audit_history.slice(0, 3).map((a) => (
-                  <li key={a.id} className="text-[12px] text-[#64748B]">
-                    <span className="font-semibold text-[#0F172A]">{a.action}</span> ·{" "}
-                    <span className="font-mono tabular-nums">{formatShortDate(a.timestamp)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            )}
+          </article>
+
+          {/* Panel 2: Carrier Tracking Webhooks */}
+          <article
+            className={`flex h-full flex-col gap-3 rounded-[10px] border bg-white p-4 ${
+              isSlaBreach ? "border-[#FECDD3]" : isStalled ? "border-[#BFDBFE]" : "border-[#E2E8F0]"
+            }`}
+          >
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
+                  <Truck className="h-4 w-4 text-[#2563EB]" />
+                  <span>2. Carrier Tracking ({tracking.length})</span>
+                </h3>
+                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                  {tracking[tracking.length - 1]?.event_id || "No scan IDs"}
+                </span>
+              </div>
+              {out_of_order_detected ? (
+                <span
+                  className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]"
+                  title="Webhooks arrived out of sequence and were automatically sorted chronologically"
+                >
+                  Auto-sorted
+                </span>
+              ) : isSlaBreach ? (
+                <span className="rounded-[6px] border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold text-[#9F1239]">
+                  Mismatch
+                </span>
+              ) : null}
+            </header>
+
+            {tracking.length === 0 ? (
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
+                No carrier tracking updates received for this shipment yet.
+              </div>
+            ) : (
+              <ol className="space-y-2.5">
+                {tracking.map((evt, idx) => {
+                  const isLast = idx === tracking.length - 1;
+                  const evtMs = new Date(evt.event_ts).getTime();
+                  const isLateDelivery =
+                    evt.status === "Delivered" &&
+                    !Number.isNaN(promisedMs) &&
+                    !Number.isNaN(evtMs) &&
+                    evtMs > promisedMs;
+                  const isOnTimeDelivery =
+                    evt.status === "Delivered" &&
+                    !Number.isNaN(promisedMs) &&
+                    !Number.isNaN(evtMs) &&
+                    evtMs <= promisedMs;
+                  const isDelayScan = evt.status === "Delayed";
+                  const isStalledLastScan = isStalled && isLast && evt.status !== "Delivered";
+                  const isActiveAfterCancel = isOrphanOrConflict && isCancelledOrder && isLast;
+
+                  const isHighlighted =
+                    isLateDelivery || isDelayScan || isStalledLastScan || isActiveAfterCancel;
+
+                  const dotColor =
+                    isLateDelivery || isDelayScan || isActiveAfterCancel
+                      ? "bg-[#E11D48]"
+                      : isStalledLastScan
+                      ? "bg-[#2563EB]"
+                      : evt.status === "Delivered"
+                      ? "bg-[#059669]"
+                      : "bg-[#64748B]";
+
+                  const highlightCardClass = isStalledLastScan
+                    ? "rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] p-2.5"
+                    : isHighlighted
+                    ? "rounded-[8px] border border-[#FECDD3] bg-[#FFF1F2] p-2.5"
+                    : isCleanOrder && isOnTimeDelivery
+                    ? "rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5]/60 p-2.5"
+                    : "";
+
+                  return (
+                    <li key={evt.event_id} className="relative pl-4 text-[13px]">
+                      {!isLast && (
+                        <span className="absolute top-3 left-[4.5px] h-full w-px bg-[#E2E8F0]" />
+                      )}
+                      <span className={`absolute top-2 left-0 h-2.5 w-2.5 rounded-full ${dotColor}`} />
+                      <div className={highlightCardClass}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-[#0F172A]">{evt.status}</span>
+                            {isLateDelivery && (
+                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                Late vs Promise
+                              </span>
+                            )}
+                            {isCleanOrder && isOnTimeDelivery && (
+                              <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                On Time
+                              </span>
+                            )}
+                            {isDelayScan && (
+                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                Delayed Scan
+                              </span>
+                            )}
+                            {isStalledLastScan && (
+                              <span className="rounded bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                Silent 48h+
+                              </span>
+                            )}
+                            {isActiveAfterCancel && (
+                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                                Active Scan on Cancelled
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                            {evt.event_id}
+                          </span>
+                        </div>
+                        <div
+                          className={`mt-0.5 font-mono text-[12px] font-medium tabular-nums ${
+                            isHighlighted
+                              ? isStalledLastScan
+                                ? "font-semibold text-[#2563EB]"
+                                : "font-semibold text-[#E11D48]"
+                              : isCleanOrder && isOnTimeDelivery
+                              ? "font-semibold text-[#059669]"
+                              : "text-[#0F172A]"
+                          }`}
+                          title={evt.event_ts}
+                        >
+                          {formatShortDate(evt.event_ts)}
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[#64748B]">
+                          {evt.location} — {evt.notes}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </article>
+
+          {/* Panel 3: Billing & Invoice Ledger */}
+          <article
+            className={`flex h-full flex-col gap-3 rounded-[10px] border bg-white p-4 ${
+              isOvercharge ? "border-[#FDE68A]" : "border-[#E2E8F0]"
+            }`}
+          >
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
+                  <Receipt className="h-4 w-4 text-[#D97706]" />
+                  <span>3. Billing Ledger ({invoices.length})</span>
+                </h3>
+                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                  {invoices[0]?.invoice_id || "No invoice linked"}
+                </span>
+              </div>
+              <span className="rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+                USD Converted
+              </span>
+            </header>
+
+            {invoices.length === 0 ? (
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
+                No carrier invoice linked to <span className="font-mono text-[#0F172A]">{orderId}</span> yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {invoices.map((inv, idx) => {
+                  const contracted = erp ? Number(erp.contracted_rate_usd) : 0;
+                  const variance = erp
+                    ? Number((inv.invoiced_usd - contracted).toFixed(2))
+                    : inv.invoiced_usd;
+                  const toleranceUsd = Number(Math.max(5.0, contracted * 0.02).toFixed(2));
+                  const isDuplicate = idx > 0;
+                  const isCancelled = erp?.order_status === "Cancelled";
+                  const exceedsTol = Boolean(
+                    erp && !isDuplicate && !isCancelled && variance > toleranceUsd
+                  );
+                  const isFlaggedBill = isDuplicate || isCancelled || exceedsTol;
+                  const isOrphanBill = !erp && isOrphanOrConflict;
+
+                  let toleranceNote = "";
+                  if (erp) {
+                    if (isDuplicate) {
+                      toleranceNote = `Duplicate bill — 100% disputed (primary invoice already recorded).`;
+                    } else if (isCancelled) {
+                      toleranceNote = `Cancelled ERP order — 100% billing disallowed under contract.`;
+                    } else if (exceedsTol) {
+                      toleranceNote = `Flagged: +${formatUsd(variance)} exceeds max($5.00, 2%) = ${formatUsd(toleranceUsd)} tolerance.`;
+                    } else if (variance > 0) {
+                      toleranceNote = `Accepted: +${formatUsd(variance)} variance is within FX/rounding tolerance <= ${formatUsd(toleranceUsd)} (max $5.00 or 2%).`;
+                    } else if (variance === 0) {
+                      toleranceNote = `Matched contracted rate ($0.00 variance · tolerance max($5.00, 2%) = ${formatUsd(toleranceUsd)}).`;
+                    } else {
+                      toleranceNote = `Accepted: billed ${formatUsd(Math.abs(variance))} below contracted rate (tolerance ${formatUsd(toleranceUsd)}).`;
+                    }
+                  }
+
+                  const cardSurface =
+                    isDuplicate || isCancelled || isOrphanBill
+                      ? "border-[#FECDD3] bg-[#FFF1F2]/75"
+                      : exceedsTol
+                      ? "border-[#FDE68A] bg-[#FFFBEB]/80"
+                      : isCleanOrder
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/40"
+                      : "border-[#E2E8F0] bg-[#F8FAFC]";
+
+                  return (
+                    <div key={inv.invoice_id} className={`rounded-[8px] border p-3.5 text-[13px] ${cardSurface}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[13px] font-bold text-[#0F172A] tabular-nums">
+                          {inv.invoice_id}
+                        </span>
+                        <span
+                          className={`font-mono text-[14px] font-bold tabular-nums ${
+                            isFlaggedBill || isOrphanBill ? "text-[#E11D48]" : "text-[#0F172A]"
+                          }`}
+                        >
+                          {formatUsd(inv.invoiced_usd)}
+                        </span>
+                      </div>
+
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#64748B]">
+                        <span>
+                          Raw:{" "}
+                          <span className="font-mono font-medium text-[#0F172A] tabular-nums">
+                            {inv.raw_currency} {inv.raw_amount}
+                          </span>{" "}
+                          <span className="font-mono tabular-nums">(FX {inv.fx_rate_used})</span>
+                        </span>
+                        {isDuplicate && (
+                          <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                            DUPLICATE
+                          </span>
+                        )}
+                        {exceedsTol && !isDuplicate && !isCancelled && isOvercharge && (
+                          <span className="rounded bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                            OVER RATE
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums" title={inv.invoice_ts}>
+                        Billed: {formatShortDate(inv.invoice_ts)}
+                      </div>
+
+                      {erp && (
+                        <div className="mt-2.5 space-y-1.5 border-t border-[#E2E8F0] pt-2">
+                          <div className="flex items-center justify-between text-[12px]">
+                            <span className="text-[#64748B]">
+                              vs Agreed (<span className="font-mono tabular-nums">{formatUsd(contracted)}</span>)
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 font-mono text-[12px] font-bold tabular-nums ${
+                                isFlaggedBill
+                                  ? exceedsTol && !isDuplicate && !isCancelled
+                                    ? "bg-[#FEF3C7] text-[#92400E]"
+                                    : "bg-[#FFE4E6] text-[#E11D48]"
+                                  : "bg-[#ECFDF5] text-[#059669]"
+                              }`}
+                            >
+                              {isDuplicate
+                                ? `+${formatUsd(inv.invoiced_usd)} duplicate`
+                                : isCancelled
+                                ? `+${formatUsd(inv.invoiced_usd)} cancelled`
+                                : variance >= 0
+                                ? `+${formatUsd(variance)}`
+                                : `-${formatUsd(Math.abs(variance))}`}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-[12px] leading-snug font-medium ${
+                              isFlaggedBill
+                                ? exceedsTol && !isDuplicate && !isCancelled
+                                  ? "text-[#92400E]"
+                                  : "text-[#E11D48]"
+                                : "text-[#059669]"
+                            }`}
+                          >
+                            {toleranceNote}
+                          </p>
+                        </div>
+                      )}
+
+                      {inv.refund_claim_usd > 0 && (
+                        <div className="mt-2 flex items-center gap-1.5 font-mono text-[12px] font-semibold text-[#4F46E5] tabular-nums">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>Customer refund claim: {formatUsd(inv.refund_claim_usd)}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {audit_history.length > 0 && (
+              <div className="mt-auto border-t border-[#E2E8F0] pt-3">
+                <div className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
+                  Recent Decisions
+                </div>
+                <ul className="mt-1.5 space-y-1">
+                  {audit_history.slice(0, 3).map((a) => (
+                    <li key={a.id} className="text-[12px] text-[#64748B]">
+                      <span className="font-semibold text-[#0F172A]">{a.action}</span> ·{" "}
+                      <span className="font-mono tabular-nums">{formatShortDate(a.timestamp)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </article>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { Clock, Lock, ShieldCheck } from "lucide-react";
 import type { Kpis } from "../types";
 import { formatUsd } from "../utils/format";
 
@@ -19,26 +20,26 @@ export function KpiStrip({
   const hasQuarantine = kpis.quarantined_records_count > 0;
 
   return (
-    <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+    <section
+      aria-label="Executive KPI Summary"
+      className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4"
+    >
       {/* KPI 1: Total $ at Risk */}
       <button
         type="button"
         onClick={() => onFilterType("ALL")}
-        className="group relative flex flex-col justify-between rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#E11D48] bg-white px-4 py-3.5 text-left transition-all duration-150 hover:border-[#CBD5E1] hover:border-l-[#E11D48] hover:shadow-xs"
+        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-5 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
-            <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
-            Total $ at Risk
-          </span>
-          <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-            View all →
+          <span className="text-[12px] font-medium text-[#475569]">Total $ at Risk</span>
+          <span className="inline-flex items-center rounded-[6px] border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold text-[#9F1239]">
+            Critical
           </span>
         </div>
-        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+        <div className="font-mono text-[28px] leading-[34px] font-bold tracking-tight text-[#E11D48] tabular-nums">
           {formatUsd(kpis.total_at_risk_usd)}
         </div>
-        <p className="mt-2 text-[13px] text-[#64748B]">
+        <p className="text-[13px] leading-[18px] text-[#64748B]">
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_exceptions_count}
           </span>{" "}
@@ -49,12 +50,11 @@ export function KpiStrip({
           ERP orders
           {Boolean(kpis.orphan_orders_count) && (
             <>
-              {" "}
-              +{" "}
+              {" + "}
               <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
                 {kpis.orphan_orders_count}
               </span>{" "}
-              orphan IDs
+              orphans
             </>
           )}
         </p>
@@ -64,42 +64,44 @@ export function KpiStrip({
       <button
         type="button"
         onClick={() => onFilterType(isSlaActive ? "ALL" : "SLA breach")}
-        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:shadow-xs ${
+        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-5 text-left transition-colors duration-150 ${
           isSlaActive
-            ? "border-[#4F46E5] border-l-[3px] border-l-[#4F46E5] bg-[#EEF2FF]/35 ring-1 ring-[#4F46E5]/20"
-            : "border-[#E2E8F0] border-l-[3px] border-l-[#E11D48] hover:border-[#CBD5E1] hover:border-l-[#E11D48]"
+            ? "border-[#4F46E5] ring-1 ring-[#4F46E5]/30"
+            : "border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
-            <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+          <span className="flex items-center gap-2 text-[12px] font-medium text-[#475569]">
             SLA Breach Rate
+            {isSlaActive && (
+              <span className="rounded bg-[#4F46E5] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                Filtered
+              </span>
+            )}
           </span>
-          {isSlaActive ? (
-            <span className="rounded-md bg-[#4F46E5] px-2 py-0.5 text-[11px] font-semibold text-white">
-              Filtered
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-              Inspect →
-            </span>
-          )}
+          <Clock className="h-[18px] w-[18px] shrink-0 text-[#E11D48]" />
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span className="font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono text-[28px] leading-[34px] font-bold tracking-tight text-[#0F172A] tabular-nums">
             {kpis.sla_breach_rate_pct.toFixed(1)}%
           </span>
-          <span className="font-mono text-[12px] font-medium text-[#64748B] tabular-nums">
+          <span className="font-mono text-[12px] text-[#64748B] tabular-nums">
             ({kpis.breached_orders_count}/{kpis.active_orders_count} active)
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="inline-flex items-center rounded-md border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 font-mono font-semibold text-[#E11D48] tabular-nums">
-            Ent: {kpis.enterprise_sla_breaches} ({formatUsd(kpis.enterprise_sla_usd)})
-          </span>
-          <span className="inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono font-medium text-[#475569] tabular-nums">
-            Std: {kpis.standard_sla_breaches}
-          </span>
+        <div className="flex flex-col gap-1 border-t border-[#F1F5F9] pt-2 text-[12px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-[#475569]">Enterprise</span>
+            <span className="font-mono font-semibold text-[#E11D48] tabular-nums">
+              {kpis.enterprise_sla_breaches} ({formatUsd(kpis.enterprise_sla_usd)})
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-[#475569]">Standard</span>
+            <span className="font-mono font-medium text-[#0F172A] tabular-nums">
+              {kpis.standard_sla_breaches} ({formatUsd(kpis.standard_sla_usd)})
+            </span>
+          </div>
         </div>
       </button>
 
@@ -107,35 +109,30 @@ export function KpiStrip({
       <button
         type="button"
         onClick={() => onFilterType(isOverchargeActive ? "ALL" : "Billing overcharge")}
-        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:shadow-xs ${
+        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-5 text-left transition-colors duration-150 ${
           isOverchargeActive
-            ? "border-[#4F46E5] border-l-[3px] border-l-[#4F46E5] bg-[#EEF2FF]/35 ring-1 ring-[#4F46E5]/20"
-            : "border-[#E2E8F0] border-l-[3px] border-l-[#D97706] hover:border-[#CBD5E1] hover:border-l-[#D97706]"
+            ? "border-[#4F46E5] ring-1 ring-[#4F46E5]/30"
+            : "border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
-            <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+          <span className="flex items-center gap-2 text-[12px] font-medium text-[#475569]">
             Overcharges Found
+            {isOverchargeActive && (
+              <span className="rounded bg-[#4F46E5] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                Filtered
+              </span>
+            )}
           </span>
-          {isOverchargeActive ? (
-            <span className="rounded-md bg-[#4F46E5] px-2 py-0.5 text-[11px] font-semibold text-white">
-              Filtered
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-              Inspect →
-            </span>
-          )}
+          <span className="inline-flex items-center rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#92400E] tabular-nums">
+            {kpis.overcharges_count} {kpis.overcharges_count === 1 ? "bill" : "bills"}
+          </span>
         </div>
-        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+        <div className="font-mono text-[28px] leading-[34px] font-bold tracking-tight text-[#0F172A] tabular-nums">
           {formatUsd(kpis.overcharges_found_usd)}
         </div>
-        <p className="mt-2 text-[13px] text-[#64748B]">
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-            {kpis.overcharges_count}
-          </span>{" "}
-          over-rate, FX, duplicate &amp; cancelled bills
+        <p className="text-[13px] leading-[18px] text-[#64748B]">
+          Over-rate, FX, duplicate &amp; cancelled bills
         </p>
       </button>
 
@@ -143,30 +140,28 @@ export function KpiStrip({
       <button
         type="button"
         onClick={onJumpToQuarantine}
-        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:border-[#CBD5E1] hover:shadow-xs ${
-          hasQuarantine
-            ? "border-[#E2E8F0] border-l-[3px] border-l-[#D97706] hover:border-l-[#D97706]"
-            : "border-[#E2E8F0] border-l-[3px] border-l-[#059669] hover:border-l-[#059669]"
-        }`}
+        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-5 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
-            <span
-              className={`h-2 w-2 rounded-full ${hasQuarantine ? "bg-[#D97706]" : "bg-[#059669]"}`}
-            />
-            Quarantined Records
+          <span className="text-[12px] font-medium text-[#475569]">Quarantined Records</span>
+          {hasQuarantine ? (
+            <Lock className="h-[18px] w-[18px] shrink-0 text-[#D97706]" />
+          ) : (
+            <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-[#059669]" />
+          )}
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-mono text-[28px] leading-[34px] font-bold tracking-tight text-[#0F172A] tabular-nums">
+            {kpis.quarantined_records_count}
           </span>
           <span className="text-[12px] font-semibold text-[#4F46E5] group-hover:underline">
             Review &amp; fix →
           </span>
         </div>
-        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
-          {kpis.quarantined_records_count}
-        </div>
-        <p className="mt-2 text-[13px] text-[#64748B]">
+        <p className="text-[13px] leading-[18px] text-[#64748B]">
           {hasQuarantine
-            ? "Malformed rows isolated safely for replay"
-            : "All quarantined feeds cleared & replayed"}
+            ? "Auto-payout paused pending review"
+            : "All malformed feeds cleanly replayed"}
         </p>
       </button>
     </section>

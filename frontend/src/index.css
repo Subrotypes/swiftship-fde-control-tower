@@ -5,15 +5,28 @@
   body {
     background-color: #f8fafc;
     color: #0f172a;
-    font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    word-spacing: normal;
+    letter-spacing: normal;
+    font-kerning: normal;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    word-spacing: normal;
+    letter-spacing: normal;
   }
 
   code,
   pre,
   .font-mono {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-spacing: normal;
   }
 
   button,
@@ -27,7 +40,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars for split inspector lists */
+/* Subtle custom scrollbars for split inspector lists and dark sidebar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -52,6 +65,7 @@
 }
 
 @media print {
+  aside,
   header,
   nav,
   .no-print {
@@ -77,6 +91,7 @@
     padding: 0 !important;
     border-radius: 0 !important;
     background: #ffffff !important;
+    max-width: 100% !important;
   }
 
   .print-sheet section,

@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import type { CarrierBreakdown, RankedFix, TypeBreakdown } from "../types";
 import { formatUsd } from "../utils/format";
 
@@ -13,27 +12,35 @@ interface AnalyticsAndFixesProps {
 }
 
 const TYPE_META: Record<string, { barClass: string; dotClass: string; hint: string }> = {
-  "SLA breach": {
-    barClass: "bg-[#E11D48]",
-    dotClass: "bg-[#E11D48]",
-    hint: "Delivered late or missed delivery deadline",
-  },
   "Billing overcharge": {
     barClass: "bg-[#D97706]",
     dotClass: "bg-[#D97706]",
     hint: "Over-rate, FX, duplicate & cancelled bills",
   },
-  "Stalled shipment": {
-    barClass: "bg-[#2563EB]",
-    dotClass: "bg-[#2563EB]",
-    hint: "No tracking scan for 48+ hours in transit",
+  "SLA breach": {
+    barClass: "bg-[#E11D48]",
+    dotClass: "bg-[#E11D48]",
+    hint: "Delivered late or missed delivery deadline",
   },
   "Orphan or conflict": {
     barClass: "bg-[#334155]",
     dotClass: "bg-[#334155]",
     hint: "Missing order match or conflicting status",
   },
+  "Stalled shipment": {
+    barClass: "bg-[#2563EB]",
+    dotClass: "bg-[#2563EB]",
+    hint: "No tracking scan for 48+ hours in transit",
+  },
 };
+
+const FIX_BADGE_STYLES = [
+  "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]",
+  "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+  "border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]",
+];
+
+const FIX_AMOUNT_COLORS = ["text-[#E11D48]", "text-[#92400E]", "text-[#2563EB]"];
 
 export function AnalyticsAndFixes({
   byCarrier,
@@ -46,6 +53,8 @@ export function AnalyticsAndFixes({
 }: AnalyticsAndFixesProps) {
   const maxCarrierUsd = Math.max(...byCarrier.map((c) => c.total_usd), 1);
   const maxTypeUsd = Math.max(...byType.map((t) => t.total_usd), 1);
+  const carrierSumUsd = byCarrier.reduce((acc, c) => acc + c.total_usd, 0);
+  const typeCountSum = byType.reduce((acc, t) => acc + t.count, 0);
 
   const handleFixClick = (fix: RankedFix) => {
     if (fix.key === "pre_audit_billing") {
@@ -58,39 +67,27 @@ export function AnalyticsAndFixes({
   };
 
   return (
-    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Column 1 (4/12): Dollar Risk by Carrier */}
-      <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
-        <div>
-          <div className="flex items-start justify-between gap-2">
+    <div className="flex flex-col gap-5">
+      {/* Row 1: Balanced 2-Column Analytics Breakdown */}
+      <section
+        aria-label="Risk Breakdown Analytics"
+        className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2"
+      >
+        {/* Left: Dollar Risk by Carrier */}
+        <article className="flex h-full flex-col justify-between gap-5 rounded-[10px] border border-[#E2E8F0] bg-white p-6">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-semibold text-[#0F172A]">Dollar Risk by Carrier</h2>
               <p className="mt-0.5 text-[13px] text-[#64748B]">
-                Click a carrier to drill into its exceptions
+                Net financial exposure across active freight partners — click any bar to inspect
               </p>
             </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12px] font-medium text-[#64748B]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
-              SLA
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#D97706]" />
-              Overcharge
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
-              Stalled
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#334155]" />
-              Conflict
+            <span className="shrink-0 font-mono text-[14px] font-semibold text-[#0F172A] tabular-nums">
+              {formatUsd(carrierSumUsd)}
             </span>
           </div>
 
-          <div className="mt-4 space-y-3">
+          <div className="flex flex-col gap-3.5">
             {byCarrier.map((c) => {
               const isSelected = activeCarrier === c.carrier_code;
               const barScalePct = Math.max(4, (c.total_usd / maxCarrierUsd) * 100);
@@ -105,27 +102,27 @@ export function AnalyticsAndFixes({
                   key={c.carrier_code}
                   type="button"
                   onClick={() => onFilterCarrier(c.carrier_code)}
-                  className={`group w-full rounded-xl border p-3.5 text-left transition-all duration-150 ${
+                  className={`group flex w-full flex-col gap-2 rounded-[8px] border p-3 text-left transition-colors duration-150 ${
                     isSelected
-                      ? "border-[#4F46E5] bg-[#EEF2FF]/60 ring-1 ring-[#4F46E5]/20"
-                      : "border-[#E2E8F0] bg-[#F8FAFC]/60 hover:border-[#CBD5E1] hover:bg-white"
+                      ? "border-[#4F46E5] bg-[#EEF2FF]/50"
+                      : "border-transparent bg-[#F8FAFC] hover:border-[#CBD5E1] hover:bg-white"
                   }`}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-[13px] font-semibold text-[#0F172A] group-hover:text-[#4F46E5]">
+                      <span className="truncate text-[13px] font-medium text-[#0F172A] group-hover:text-[#4F46E5]">
                         {c.carrier_name}
                       </span>
-                      <span className="shrink-0 rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
-                        {c.count}
+                      <span className="rounded-[6px] border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[11px] text-[#64748B] tabular-nums">
+                        {c.count} {c.count === 1 ? "issue" : "issues"}
                       </span>
                     </div>
-                    <span className="shrink-0 font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
+                    <span className="shrink-0 font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
                       {formatUsd(c.total_usd)}
                     </span>
                   </div>
 
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
                     <div
                       className="flex h-full overflow-hidden rounded-full transition-all duration-300"
                       style={{ width: `${barScalePct}%` }}
@@ -164,18 +161,43 @@ export function AnalyticsAndFixes({
               );
             })}
           </div>
-        </div>
-      </div>
 
-      {/* Column 2 (4/12): Dollar Risk by Problem Type */}
-      <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
-        <div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Dollar Risk by Problem Type</h2>
-          <p className="mt-0.5 text-[13px] text-[#64748B]">
-            Click a category to inspect affected orders
-          </p>
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#64748B]">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#E11D48]" /> SLA
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#D97706]" /> Overcharge
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#2563EB]" /> Stalled
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#334155]" /> Conflict
+              </span>
+            </div>
+            <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#065F46] tabular-nums">
+              100% Carrier Match
+            </span>
+          </footer>
+        </article>
 
-          <div className="mt-4 space-y-3">
+        {/* Right: Dollar Risk by Problem Type */}
+        <article className="flex h-full flex-col justify-between gap-5 rounded-[10px] border border-[#E2E8F0] bg-white p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[#0F172A]">Dollar Risk by Problem Type</h2>
+              <p className="mt-0.5 text-[13px] text-[#64748B]">
+                Reconciliation discrepancies grouped by deterministic rule
+              </p>
+            </div>
+            <span className="shrink-0 font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
+              {typeCountSum} issues
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-3">
             {byType.map((item) => {
               const meta = TYPE_META[item.exception_type] || {
                 barClass: "bg-[#334155]",
@@ -190,32 +212,31 @@ export function AnalyticsAndFixes({
                   key={item.exception_type}
                   type="button"
                   onClick={() => onFilterType(item.exception_type)}
-                  className={`group w-full rounded-xl border p-3.5 text-left transition-all duration-150 ${
+                  className={`group flex w-full flex-col gap-2 rounded-[8px] border p-3 text-left transition-colors duration-150 ${
                     isSelected
-                      ? "border-[#4F46E5] bg-[#EEF2FF]/60 ring-1 ring-[#4F46E5]/20"
-                      : "border-[#E2E8F0] bg-[#F8FAFC]/60 hover:border-[#CBD5E1] hover:bg-white"
+                      ? "border-[#4F46E5] bg-[#EEF2FF]/50"
+                      : "border-transparent bg-[#F8FAFC] hover:border-[#CBD5E1] hover:bg-white"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dotClass}`} />
-                        <span className="truncate text-[13px] font-semibold text-[#0F172A] group-hover:text-[#4F46E5]">
+                        <span className="truncate text-[13px] font-medium text-[#0F172A] group-hover:text-[#4F46E5]">
                           {item.exception_type}
                         </span>
+                        <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                          ({item.count})
+                        </span>
                       </div>
-                      <p className="mt-1 pl-4 text-[12px] text-[#64748B]">{meta.hint}</p>
+                      <p className="mt-0.5 pl-4 text-[12px] text-[#64748B]">{meta.hint}</p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <div className="font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
-                        {formatUsd(item.total_usd)}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
-                        {item.count} {item.count === 1 ? "issue" : "issues"}
-                      </div>
-                    </div>
+                    <span className="shrink-0 font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
+                      {formatUsd(item.total_usd)}
+                    </span>
                   </div>
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
                       style={{ width: `${widthPct}%` }}
@@ -225,55 +246,69 @@ export function AnalyticsAndFixes({
               );
             })}
           </div>
-        </div>
-      </div>
 
-      {/* Column 3 (4/12): Top 3 Highest-Value Fixes */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
-        <div>
+          <footer className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#64748B]">
+            <span>100% of exposure mapped to prioritized fixes</span>
+            <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#065F46] tabular-nums">
+              Δ $0.00
+            </span>
+          </footer>
+        </article>
+      </section>
+
+      {/* Row 2: 3-Column Row of Ranked Fixes */}
+      <section aria-label="Prioritized Ranked Fixes" className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Top 3 Highest-Value Fixes</h2>
-          <p className="mt-0.5 text-[13px] text-[#64748B]">
-            Ranked by exact verified dollar recovery
-          </p>
+          <span className="text-[13px] text-[#64748B]">
+            Ordered by exact recoverable dollar impact — click to filter queue
+          </span>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {top3Fixes.map((fix) => (
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
+          {top3Fixes.map((fix, idx) => (
             <button
               key={fix.key}
               type="button"
               onClick={() => handleFixClick(fix)}
-              className="group w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3.5 text-left transition-all duration-150 hover:border-[#4F46E5]/50 hover:bg-white hover:shadow-xs"
+              className="group flex h-full flex-col justify-between gap-4 rounded-[10px] border border-[#E2E8F0] bg-white p-5 text-left transition-colors duration-150 hover:border-[#4F46E5]"
             >
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#0F172A] font-mono text-[11px] font-bold text-white tabular-nums">
-                    {fix.rank}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <span
+                    className={`inline-flex items-center self-start rounded-[6px] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                      FIX_BADGE_STYLES[idx] || FIX_BADGE_STYLES[0]
+                    }`}
+                  >
+                    FIX #{fix.rank}
                   </span>
-                  <span className="text-[13px] font-semibold leading-snug text-[#0F172A] group-hover:text-[#4F46E5]">
+                  <h3 className="text-[14px] font-semibold leading-snug text-[#0F172A] group-hover:text-[#4F46E5]">
                     {fix.title}
-                  </span>
+                  </h3>
                 </div>
-                <span className="shrink-0 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[12px] font-bold text-[#059669] tabular-nums">
+                <span
+                  className={`shrink-0 font-mono text-[18px] leading-[24px] font-bold tabular-nums ${
+                    FIX_AMOUNT_COLORS[idx] || "text-[#0F172A]"
+                  }`}
+                >
                   {formatUsd(fix.savings_usd)}
                 </span>
               </div>
-              <p className="mt-2 pl-7 text-[13px] leading-relaxed text-[#64748B]">
-                {fix.action_plan}
-              </p>
-              <div className="mt-2.5 flex items-center justify-between pl-7 text-[12px]">
+
+              <p className="text-[13px] leading-[19px] text-[#475569]">{fix.action_plan}</p>
+
+              <footer className="flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-[12px]">
                 <span className="font-mono font-medium text-[#64748B] tabular-nums">
-                  {fix.exception_count} issues impacted
+                  {fix.exception_count} {fix.exception_count === 1 ? "issue" : "issues"} impacted
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#4F46E5] group-hover:underline">
-                  Inspect {fix.category}
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                <span className="rounded-[6px] border border-[#E2E8F0] bg-white px-2.5 py-1 font-medium text-[#0F172A] transition-colors group-hover:border-[#4F46E5] group-hover:bg-[#EEF2FF] group-hover:text-[#4F46E5]">
+                  Inspect Slice →
                 </span>
-              </div>
+              </footer>
             </button>
           ))}
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

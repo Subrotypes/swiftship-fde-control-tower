@@ -130,7 +130,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+      <div className="rounded-[10px] border border-[#E2E8F0] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
           <div>
             <h2 className="text-[15px] font-semibold text-[#0F172A]">
@@ -141,10 +141,10 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
             </p>
           </div>
           <div className="flex items-center gap-2 font-mono text-[12px] tabular-nums">
-            <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 font-semibold text-[#D97706]">
+            <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 font-semibold text-[#92400E]">
               {pendingCount} Pending
             </span>
-            <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 font-semibold text-[#059669]">
+            <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 font-semibold text-[#065F46]">
               {replayedCount} Replayed
             </span>
           </div>
@@ -171,7 +171,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                       <div className="font-mono text-[12px] font-semibold text-[#0F172A] tabular-nums">
                         {item.quarantine_id}
                       </div>
-                      <span className="mt-1 inline-block rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#475569] uppercase">
+                      <span className="mt-1 inline-block rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#475569] uppercase">
                         {item.source_system}
                       </span>
                     </td>
@@ -179,9 +179,9 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                       {item.record_key}
                     </td>
                     <td className="px-3 py-3.5 align-top">
-                      <div className="inline-flex items-start gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#B45309]">
+                      <div className="inline-flex items-start gap-1.5 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E]">
                         <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
-                        {item.reason}
+                        <span>{item.reason}</span>
                       </div>
                     </td>
                     <td className="px-3 py-3.5 align-top">
@@ -189,9 +189,9 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                         {summaryFields.map((f) => (
                           <span
                             key={f.label}
-                            className={`rounded-md border px-2 py-0.5 text-[11px] ${
+                            className={`rounded-[6px] border px-2 py-0.5 text-[11px] ${
                               f.value === "(blank)"
-                                ? "border-[#FECDD3] bg-[#FFF1F2] font-semibold text-[#E11D48]"
+                                ? "border-[#FECDD3] bg-[#FFF1F2] font-semibold text-[#9F1239]"
                                 : "border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]"
                             }`}
                           >
@@ -204,7 +204,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                         <summary className="cursor-pointer text-[12px] font-medium text-[#4F46E5] hover:underline">
                           View raw JSON
                         </summary>
-                        <pre className="mt-1.5 max-w-xs overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#334155]">
+                        <pre className="mt-1.5 max-w-xs overflow-x-auto rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#334155]">
                           {JSON.stringify(item.raw_payload, null, 2)}
                         </pre>
                       </details>
@@ -212,16 +212,16 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                     <td className="px-3 py-3.5 align-top">
                       {item.status === "replayed" ? (
                         <div>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-semibold text-[#059669]">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Replayed
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-semibold text-[#065F46]">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#059669]" />
+                            <span>Replayed</span>
                           </span>
                           <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
                             {formatShortDate(item.replayed_at)}
                           </div>
                         </div>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#D97706]">
+                        <span className="inline-flex items-center rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#92400E]">
                           Pending
                         </span>
                       )}
@@ -231,10 +231,10 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                         <button
                           type="button"
                           onClick={() => openEditor(item)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[12px] font-semibold text-white transition-all duration-150 hover:bg-[#4F46E5]"
+                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B1120] px-3 py-1.5 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-[#4F46E5]"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
-                          Fix &amp; Replay
+                          <span>Fix &amp; Replay</span>
                         </button>
                       )}
                     </td>
@@ -248,8 +248,8 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
 
       {/* Inline Fix & Replay Modal */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1120]/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-[10px] border border-[#E2E8F0] bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
               <div>
                 <h3 className="text-[15px] font-semibold text-[#0F172A]">
@@ -263,20 +263,20 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                 type="button"
                 onClick={() => setEditingItem(null)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                className="rounded-[6px] p-1.5 text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0F172A]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-5">
-              <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E]">
+              <div className="rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E]">
                 <div className="font-semibold">Failure Reason: {editingItem.reason}</div>
                 <div className="mt-1 text-[12px]">How to fix: {suggestFixHint(editingItem)}</div>
               </div>
 
               {errorMsg && (
-                <div className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-3 text-[13px] font-medium text-[#E11D48]">
+                <div className="rounded-[8px] border border-[#FECDD3] bg-[#FFF1F2] p-3 text-[13px] font-medium text-[#9F1239]">
                   Validation failed: {errorMsg}
                 </div>
               )}
@@ -288,10 +288,8 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                   return (
                     <div
                       key={key}
-                      className={`rounded-xl border p-3 ${
-                        isSuspect
-                          ? "border-[#FDE68A] bg-[#FFFBEB]/50"
-                          : "border-[#E2E8F0] bg-white"
+                      className={`rounded-[8px] border p-3 ${
+                        isSuspect ? "border-[#FDE68A] bg-[#FFFBEB]/50" : "border-[#E2E8F0] bg-white"
                       }`}
                     >
                       <label className="block">
@@ -309,7 +307,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                           onChange={(e) =>
                             setEditedFields((prev) => ({ ...prev, [key]: e.target.value }))
                           }
-                          className="mt-1.5 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-[13px] text-[#0F172A] focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
+                          className="mt-1.5 w-full rounded-[6px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-[13px] text-[#0F172A] focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5] focus:outline-none"
                         />
                       </label>
                       {quickChoices && (
@@ -321,7 +319,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                               onClick={() =>
                                 setEditedFields((prev) => ({ ...prev, [key]: opt.value }))
                               }
-                              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 ${
+                              className={`rounded-[6px] border px-2 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
                                 val === opt.value
                                   ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
                                   : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-white"
@@ -341,21 +339,21 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                  className="rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-4 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#047857] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#059669] px-4 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                 >
                   {submitting ? (
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Play className="h-3.5 w-3.5" />
                   )}
-                  {submitting ? "Replaying…" : "Validate & Replay into Pipeline"}
+                  <span>{submitting ? "Replaying…" : "Validate & Replay into Pipeline"}</span>
                 </button>
               </div>
             </form>

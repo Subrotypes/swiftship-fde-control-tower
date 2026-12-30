@@ -11,11 +11,11 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
   const recoverableTotal = top_3_fixes.reduce((acc, f) => acc + f.savings_usd, 0);
 
   return (
-    <div className="print-sheet space-y-6 rounded-xl border border-[#E2E8F0] bg-white p-6 md:p-8">
+    <div className="print-sheet mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8">
       {/* Executive Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-6">
         <div>
-          <span className="inline-flex items-center rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-0.5 font-mono text-[11px] font-semibold text-[#4F46E5]">
+          <span className="inline-flex items-center rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#4F46E5]">
             EXECUTIVE HANDOVER BRIEF · CUSTOMER_HANDOVER.md
           </span>
           <h2 className="mt-2.5 text-[22px] font-bold tracking-tight text-[#0F172A]">
@@ -30,13 +30,13 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] transition-all duration-150 hover:bg-[#F8FAFC]"
+            className="no-print inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC]"
           >
             <Printer className="h-4 w-4 text-[#4F46E5]" />
-            Print / Save PDF
+            <span>Print / Save PDF</span>
           </button>
-          <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-right">
-            <div className="text-[11px] font-semibold tracking-wide text-[#059669] uppercase">
+          <div className="rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-right">
+            <div className="text-[11px] font-semibold tracking-wide text-[#065F46] uppercase">
               Verified Monthly Opportunity
             </div>
             <div className="font-mono text-[22px] font-bold text-[#0F172A] tabular-nums">
@@ -50,17 +50,33 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
       <section className="space-y-4">
         <h3 className="flex items-center gap-2 text-[16px] font-semibold text-[#0F172A]">
           <TrendingUp className="h-4 w-4 text-[#E11D48]" />
-          1. Diagnosis: Where the Money Is Actually Going
+          <span>1. Diagnosis: Where the Money Is Actually Going</span>
         </h3>
         <p className="text-[14px] leading-relaxed text-[#334155]">
           SwiftShip estimated roughly <span className="font-mono font-semibold">$18,000/month</span> in losses from disconnected spreadsheets. Reconciling{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{kpis.total_orders_count}</span> customer orders uncovered an exact{" "}
-          <span className="font-mono font-bold text-[#0F172A] tabular-nums">{formatUsd(kpis.total_at_risk_usd)}</span> at risk across{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{kpis.total_exceptions_count}</span> verified exceptions—reconciled to the penny across problem categories and carriers:
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{kpis.total_orders_count}</span> ERP orders
+          {Boolean(kpis.orphan_orders_count) && (
+            <>
+              {" "}plus{" "}
+              <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                {kpis.orphan_orders_count}
+              </span>{" "}
+              orphan IDs
+            </>
+          )}{" "}
+          uncovered an exact{" "}
+          <span className="font-mono font-bold text-[#0F172A] tabular-nums">
+            {formatUsd(kpis.total_at_risk_usd)}
+          </span>{" "}
+          at risk across{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.total_exceptions_count}
+          </span>{" "}
+          verified exceptions—reconciled to the penny across categories and carriers:
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               By Problem Category ({kpis.total_exceptions_count} issues)
             </div>
@@ -84,7 +100,7 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
             </table>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               By Carrier ({by_carrier.length} carriers)
             </div>
@@ -111,7 +127,7 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
 
         <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-3">
           {top_3_fixes.map((f) => (
-            <div key={f.key} className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+            <div key={f.key} className="rounded-[8px] border border-[#E2E8F0] bg-white p-4">
               <div className="flex items-center justify-between font-mono text-[12px] font-semibold text-[#64748B] tabular-nums">
                 <span>FIX #{f.rank}</span>
                 <span>{f.exception_count} issues</span>
@@ -120,7 +136,7 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
               <div className="mt-2 font-mono text-[16px] font-bold text-[#059669] tabular-nums">
                 {formatUsd(f.savings_usd)}/mo
               </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[#64748B]">{f.action_plan}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{f.action_plan}</p>
             </div>
           ))}
         </div>
@@ -128,10 +144,10 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
 
       {/* 2. Day 1 vs Weeks 2-4 */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/50 p-4">
+        <div className="rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5]/40 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#065F46]">
             <CheckCircle2 className="h-4 w-4 text-[#059669]" />
-            2A. What Works Today (Day 1 — Zero IT Changes)
+            <span>2A. What Works Today (Day 1 — Zero IT Changes)</span>
           </h3>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[13px] leading-relaxed text-[#334155]">
             <li>Safe loading of ERP, carrier tracking, and billing sheets without crashing or duplicating rows.</li>
@@ -140,10 +156,10 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
             <li>Ready-to-send carrier dispute notices and customer updates 100% matched to records.</li>
           </ul>
         </div>
-        <div className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/50 p-4">
+        <div className="rounded-[8px] border border-[#C7D2FE] bg-[#EEF2FF]/40 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#312E81]">
             <Compass className="h-4 w-4 text-[#4F46E5]" />
-            2B. Weeks 2–4 Roadmap (Needs IT &amp; ERP Access)
+            <span>2B. Weeks 2–4 Roadmap (Needs IT &amp; ERP Access)</span>
           </h3>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[13px] leading-relaxed text-[#334155]">
             <li>Read-only ERP connection to replace manual CSV uploads and stop dispatch on cancelled orders.</li>
@@ -156,28 +172,28 @@ export function HandoverPreviewTab({ summary }: HandoverPreviewTabProps) {
 
       {/* 3. Ops Runbook & 4. 30-Day KPIs */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#0F172A]">
             <ClipboardList className="h-4 w-4 text-[#D97706]" />
-            3. Operations Team Runbook
+            <span>3. Operations Team Runbook</span>
           </h3>
           <div className="mt-3 space-y-3 text-[13px] text-[#334155]">
             <div>
               <strong className="font-semibold text-[#0F172A]">When a carrier feed goes silent (4+ hours):</strong>
-              <p className="mt-1 leading-relaxed text-[#64748B]">
+              <p className="mt-1 leading-relaxed text-[#475569]">
                 1) Filter dashboard to that carrier&apos;s Enterprise orders. 2) Check carrier portal manually for orders due within 24h. 3) Email carrier rep with missing Order IDs until updates resume.
               </p>
             </div>
             <div>
               <strong className="font-semibold text-[#0F172A]">When quarantined records pile up (&gt;5 pending):</strong>
-              <p className="mt-1 leading-relaxed text-[#64748B]">
+              <p className="mt-1 leading-relaxed text-[#475569]">
                 1) Open Quarantine Inbox and review exact error reasons. 2) Fix &amp; replay urgent Enterprise rows inline in the UI. 3) Ask Finance/ERP owner to fix recurring template errors at the source.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <h3 className="text-[15px] font-semibold text-[#0F172A]">
             4. 30-Day KPIs Proving Money Is Coming Back
           </h3>
