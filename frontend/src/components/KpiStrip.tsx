@@ -1,4 +1,3 @@
-import { AlertTriangle, Clock, DollarSign, ShieldAlert } from "lucide-react";
 import type { Kpis } from "../types";
 import { formatUsd } from "../utils/format";
 
@@ -17,128 +16,147 @@ export function KpiStrip({
 }: KpiStripProps) {
   const isSlaActive = activeTypeFilter === "SLA breach";
   const isOverchargeActive = activeTypeFilter === "Billing overcharge";
+  const hasQuarantine = kpis.quarantined_records_count > 0;
 
   return (
-    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPI 1: Total $ at Risk */}
       <button
         type="button"
         onClick={() => onFilterType("ALL")}
-        className="group relative overflow-hidden rounded-2xl border border-rose-200/70 bg-gradient-to-br from-rose-50/70 via-white to-white p-5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
+        className="group relative flex flex-col justify-between rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#E11D48] bg-white px-4 py-3.5 text-left transition-all duration-150 hover:border-[#CBD5E1] hover:border-l-[#E11D48] hover:shadow-xs"
       >
-        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 via-pink-500 to-orange-400" />
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700/80">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
+            <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
             Total $ at Risk
           </span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-sm shadow-rose-500/25 transition group-hover:scale-105">
-            <DollarSign className="h-4 w-4" />
+          <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+            View all →
           </span>
         </div>
-        <div className="mt-2.5 text-2xl font-bold tracking-tight text-slate-950 tabular-nums sm:text-[28px]">
+        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
           {formatUsd(kpis.total_at_risk_usd)}
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          Across <span className="font-semibold text-slate-900">{kpis.total_exceptions_count}</span> verified issues on{" "}
-          <span className="font-semibold text-slate-900">{kpis.total_orders_count}</span> orders
+        <p className="mt-2 text-[13px] text-[#64748B]">
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.total_exceptions_count}
+          </span>{" "}
+          verified issues across{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.total_orders_count}
+          </span>{" "}
+          orders
         </p>
       </button>
 
+      {/* KPI 2: SLA Breach Rate */}
       <button
         type="button"
         onClick={() => onFilterType(isSlaActive ? "ALL" : "SLA breach")}
-        className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br from-indigo-50/80 via-white to-white p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:shadow-xs ${
           isSlaActive
-            ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-md"
-            : "border-indigo-200/70 shadow-sm hover:border-indigo-300"
+            ? "border-[#4F46E5] border-l-[3px] border-l-[#4F46E5] bg-[#EEF2FF]/35 ring-1 ring-[#4F46E5]/20"
+            : "border-[#E2E8F0] border-l-[3px] border-l-[#E11D48] hover:border-[#CBD5E1] hover:border-l-[#E11D48]"
         }`}
       >
-        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-600 via-blue-500 to-cyan-400" />
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-700/80">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
+            <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
             SLA Breach Rate
-            {isSlaActive && (
-              <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white normal-case tracking-normal">
-                Filtered
-              </span>
-            )}
           </span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/25 transition group-hover:scale-105">
-            <Clock className="h-4 w-4" />
-          </span>
+          {isSlaActive ? (
+            <span className="rounded-md bg-[#4F46E5] px-2 py-0.5 text-[11px] font-semibold text-white">
+              Filtered
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              Inspect →
+            </span>
+          )}
         </div>
-        <div className="mt-2.5 flex items-baseline gap-2">
-          <span className="text-2xl font-bold tracking-tight text-slate-950 tabular-nums sm:text-[28px]">
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
             {kpis.sla_breach_rate_pct.toFixed(1)}%
           </span>
-          <span className="text-xs font-medium text-slate-500 tabular-nums">
-            ({kpis.breached_orders_count} of {kpis.active_orders_count} active)
+          <span className="font-mono text-[12px] font-medium text-[#64748B] tabular-nums">
+            ({kpis.breached_orders_count}/{kpis.active_orders_count} active)
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="inline-flex items-center rounded-md bg-gradient-to-r from-slate-900 to-indigo-950 px-2 py-0.5 font-semibold text-white tabular-nums">
-            Enterprise: {kpis.enterprise_sla_breaches} ({formatUsd(kpis.enterprise_sla_usd)})
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="inline-flex items-center rounded-md border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 font-mono font-semibold text-[#E11D48] tabular-nums">
+            Ent: {kpis.enterprise_sla_breaches} ({formatUsd(kpis.enterprise_sla_usd)})
           </span>
-          <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 tabular-nums">
-            Standard: {kpis.standard_sla_breaches}
+          <span className="inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono font-medium text-[#475569] tabular-nums">
+            Std: {kpis.standard_sla_breaches}
           </span>
         </div>
       </button>
 
+      {/* KPI 3: Overcharges Found */}
       <button
         type="button"
         onClick={() => onFilterType(isOverchargeActive ? "ALL" : "Billing overcharge")}
-        className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br from-amber-50/75 via-white to-white p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:shadow-xs ${
           isOverchargeActive
-            ? "border-amber-500 ring-2 ring-amber-500/25 shadow-md"
-            : "border-amber-200/75 shadow-sm hover:border-amber-300"
+            ? "border-[#4F46E5] border-l-[3px] border-l-[#4F46E5] bg-[#EEF2FF]/35 ring-1 ring-[#4F46E5]/20"
+            : "border-[#E2E8F0] border-l-[3px] border-l-[#D97706] hover:border-[#CBD5E1] hover:border-l-[#D97706]"
         }`}
       >
-        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-800/80">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
+            <span className="h-2 w-2 rounded-full bg-[#D97706]" />
             Overcharges Found
-            {isOverchargeActive && (
-              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white normal-case tracking-normal">
-                Filtered
-              </span>
-            )}
           </span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25 transition group-hover:scale-105">
-            <AlertTriangle className="h-4 w-4" />
-          </span>
+          {isOverchargeActive ? (
+            <span className="rounded-md bg-[#4F46E5] px-2 py-0.5 text-[11px] font-semibold text-white">
+              Filtered
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-[#4F46E5] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              Inspect →
+            </span>
+          )}
         </div>
-        <div className="mt-2.5 text-2xl font-bold tracking-tight text-slate-950 tabular-nums sm:text-[28px]">
+        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
           {formatUsd(kpis.overcharges_found_usd)}
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          <span className="font-semibold text-slate-900">{kpis.overcharges_count}</span> over-rate, FX, duplicate &amp; cancelled bills
+        <p className="mt-2 text-[13px] text-[#64748B]">
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {kpis.overcharges_count}
+          </span>{" "}
+          over-rate, FX, duplicate &amp; cancelled bills
         </p>
       </button>
 
+      {/* KPI 4: Quarantined Records */}
       <button
         type="button"
         onClick={onJumpToQuarantine}
-        className="group relative overflow-hidden rounded-2xl border border-purple-200/75 bg-gradient-to-br from-purple-50/75 via-white to-white p-5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-300 hover:shadow-md"
+        className={`group relative flex flex-col justify-between rounded-xl border bg-white px-4 py-3.5 text-left transition-all duration-150 hover:border-[#CBD5E1] hover:shadow-xs ${
+          hasQuarantine
+            ? "border-[#E2E8F0] border-l-[3px] border-l-[#D97706] hover:border-l-[#D97706]"
+            : "border-[#E2E8F0] border-l-[3px] border-l-[#059669] hover:border-l-[#059669]"
+        }`}
       >
-        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-600 via-purple-500 to-fuchsia-500" />
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800/80">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-[#64748B] uppercase">
+            <span
+              className={`h-2 w-2 rounded-full ${hasQuarantine ? "bg-[#D97706]" : "bg-[#059669]"}`}
+            />
             Quarantined Records
           </span>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-sm shadow-purple-500/25 transition group-hover:scale-105">
-            <ShieldAlert className="h-4 w-4" />
-          </span>
-        </div>
-        <div className="mt-2.5 flex items-baseline gap-2">
-          <span className="text-2xl font-bold tracking-tight text-slate-950 tabular-nums sm:text-[28px]">
-            {kpis.quarantined_records_count}
-          </span>
-          <span className="text-xs font-semibold text-purple-700 group-hover:underline">
+          <span className="text-[12px] font-semibold text-[#4F46E5] group-hover:underline">
             Review &amp; fix →
           </span>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          Unreadable rows held safely so nothing crashes or drops
+        <div className="mt-2 font-mono text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+          {kpis.quarantined_records_count}
+        </div>
+        <p className="mt-2 text-[13px] text-[#64748B]">
+          {hasQuarantine
+            ? "Malformed rows isolated safely for replay"
+            : "All quarantined feeds cleared & replayed"}
         </p>
       </button>
     </section>

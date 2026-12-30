@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   Download,
   FileText,
@@ -12,7 +13,6 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
-  Sparkles,
   X,
   Zap,
 } from "lucide-react";
@@ -40,7 +40,15 @@ import {
   formatUsd,
 } from "./utils/format";
 
-type ActiveTab = "exceptions" | "diagnosis" | "quarantine" | "audit" | "handover";
+type ActiveTab = "overview" | "exceptions" | "diagnosis" | "quarantine" | "audit" | "handover";
+
+const TYPE_PILL_FILTERS = [
+  { value: "ALL", label: "All Types" },
+  { value: "SLA breach", label: "SLA Breach" },
+  { value: "Billing overcharge", label: "Overcharge" },
+  { value: "Stalled shipment", label: "Stalled" },
+  { value: "Orphan or conflict", label: "Conflict" },
+];
 
 export default function App() {
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
@@ -54,7 +62,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Active tab & selected exception detail
-  const [activeTab, setActiveTab] = useState<ActiveTab>("exceptions");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [selectedExceptionId, setSelectedExceptionId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ExceptionDetailPayload | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -124,7 +132,7 @@ export default function App() {
     const res = await postExceptionAction(exceptionId, action, note);
     setBanner({
       kind: "success",
-      text: `${action} saved to Audit Log (${exceptionId} -> ${res.resolution_status}).`,
+      text: `${action} saved to Audit Log (${exceptionId} → ${res.resolution_status}).`,
     });
     await loadDashboard(true);
     const updatedDetail = await fetchExceptionDetail(exceptionId);
@@ -135,7 +143,7 @@ export default function App() {
     const res = await replayQuarantine(quarantineId, editedPayload);
     setBanner({
       kind: "success",
-      text: `Replayed ${res.record_key} into the pipeline cleanly (${res.status}) and updated all dollar totals.`,
+      text: `Replayed ${res.record_key} cleanly (${res.status}) and updated all dollar figures.`,
     });
     await loadDashboard(true);
   };
@@ -149,7 +157,7 @@ export default function App() {
       const qCount = res.ingest_stats.erp.quarantined + res.ingest_stats.billing.quarantined;
       setBanner({
         kind: "info",
-        text: `Live Dirty Feed #${res.batch_seq} processed: mapped ${mapCount} renamed columns, skipped ${dupCount} duplicate scan, quarantined ${qCount} invalid row(s), and added ${res.new_order_id}.`,
+        text: `Live Dirty Feed #${res.batch_seq} processed: auto-mapped ${mapCount} renamed columns, skipped ${dupCount} duplicate scan, quarantined ${qCount} invalid row(s), added ${res.new_order_id}.`,
       });
       await loadDashboard(false);
     } catch (err: any) {
@@ -169,7 +177,7 @@ export default function App() {
       setSearchQuery("");
       setBanner({
         kind: "info",
-        text: "Restored dashboard to the clean baseline snapshot.",
+        text: "Restored dashboard to clean baseline snapshot.",
       });
       await loadDashboard(false);
     } finally {
@@ -186,11 +194,11 @@ export default function App() {
 
   if (loading && !dashboard) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-4 shadow-sm">
-          <RefreshCw className="h-5 w-5 animate-spin text-indigo-600" />
-          <span className="text-sm font-semibold text-slate-800">
-            Reconciling ERP orders, carrier scans, and billing invoices…
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+        <div className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-5 py-3.5">
+          <RefreshCw className="h-4 w-4 animate-spin text-[#4F46E5]" />
+          <span className="text-[13px] font-semibold text-[#0F172A]">
+            Reconciling ERP orders, carrier tracking, and billing invoices…
           </span>
         </div>
       </div>
@@ -199,15 +207,15 @@ export default function App() {
 
   if (error || !dashboard) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-        <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-          <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
-          <h1 className="mt-2 text-base font-bold text-slate-900">Unable to load dashboard</h1>
-          <p className="mt-1 text-xs text-slate-600">{error}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4">
+        <div className="max-w-md rounded-xl border border-[#FECDD3] bg-white p-6 text-center">
+          <AlertTriangle className="mx-auto h-7 w-7 text-[#E11D48]" />
+          <h1 className="mt-2.5 text-[15px] font-semibold text-[#0F172A]">Unable to load dashboard</h1>
+          <p className="mt-1 text-[13px] text-[#64748B]">{error}</p>
           <button
             type="button"
             onClick={() => void loadDashboard(false)}
-            className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            className="mt-4 rounded-lg bg-[#0F172A] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#1E293B]"
           >
             Try Again
           </button>
@@ -222,112 +230,124 @@ export default function App() {
     carrierFilter !== "ALL" || tierFilter !== "ALL" || typeFilter !== "ALL" || searchQuery.trim() !== "";
   const carrierNameMap = new Map(filter_options.carriers.map((c) => [c.code, c.name]));
 
+  const tabs: Array<{
+    id: ActiveTab;
+    label: string;
+    badge?: string | number;
+    icon: typeof BarChart3;
+  }> = [
+    { id: "overview", label: "Overview & Fixes", icon: BarChart3 },
+    { id: "exceptions", label: "Exceptions & Inspector", badge: exceptions.length, icon: Filter },
+    { id: "diagnosis", label: "Root Causes & Emails", icon: MailCheck },
+    { id: "quarantine", label: "Quarantine Inbox", badge: pendingQuarantine, icon: ShieldAlert },
+    { id: "audit", label: "Audit & Runs", badge: audit_log.length, icon: History },
+    { id: "handover", label: "30-Day Recovery Plan", icon: FileText },
+  ];
+
   return (
-    <div className="min-h-screen text-slate-900">
-      {/* Top Sticky Executive Header */}
-      <header className="no-print sticky top-0 z-30 border-b border-indigo-100/90 bg-white/85 backdrop-blur-lg">
-        <div className="h-[3px] w-full bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-500" />
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-blue-600 text-white shadow-md shadow-indigo-500/25">
-              <Sparkles className="h-4.5 w-4.5 text-white" />
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+      {/* Slim 56px Sticky Glassmorphic Header */}
+      <header className="no-print sticky top-0 z-30 h-14 border-b border-[#E2E8F0] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            {/* Minimal Geometric Logo Mark */}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F172A] text-white">
+              <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" aria-hidden="true">
+                <path
+                  d="M3 6.5L10 3L17 6.5V13.5L10 17L3 13.5V6.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <path d="M10 10L17 6.5M10 10V17M10 10L3 6.5" stroke="#818CF8" strokeWidth="1.5" />
+              </svg>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-slate-950">
-                  SwiftShip Operations Control Tower
-                </h1>
-                <span
-                  className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700"
-                  title="All dollar amounts are calculated deterministically in SQL and Python"
-                >
-                  Verified Math
-                </span>
-                <span
-                  className="hidden rounded-full border border-indigo-200/70 bg-indigo-50/70 px-2.5 py-0.5 text-[10px] font-medium text-indigo-800 sm:inline-block"
-                  title={summary.as_of_utc}
-                >
-                  Snapshot: {formatShortDate(summary.as_of_utc)}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                Order, Shipment &amp; Carrier Billing Reconciliation
-              </p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="truncate text-[15px] font-bold tracking-tight text-[#0F172A]">
+                SwiftShip Control Tower
+              </h1>
+              <span
+                className="hidden items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] sm:inline-flex"
+                title={`Deterministic SQLite math · Snapshot: ${formatShortDate(summary.as_of_utc)}`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+                Verified Math
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={handleSimulateDirty}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#4338CA] disabled:opacity-60"
             >
               {busyAction === "simulate" ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Zap className="h-3.5 w-3.5" />
               )}
-              {busyAction === "simulate" ? "Simulating…" : "Simulate Dirty Feed"}
+              <span>{busyAction === "simulate" ? "Simulating…" : "Simulate Dirty Feed"}</span>
             </button>
             <a
               href="/api/export/exceptions.csv"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] transition-all duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
             >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
+              <Download className="h-3.5 w-3.5 text-[#64748B]" />
+              <span className="hidden sm:inline">Export CSV</span>
             </a>
             <button
               type="button"
               disabled={busyAction !== null}
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] transition-all duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC] disabled:opacity-60"
             >
               {busyAction === "reset" ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#64748B]" />
               ) : (
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5 text-[#64748B]" />
               )}
-              {busyAction === "reset" ? "Resetting…" : "Reset Seed"}
+              <span className="hidden sm:inline">{busyAction === "reset" ? "Resetting…" : "Reset Seed"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
-        {/* Live Feedback Banner */}
+      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
+        {/* Live Toast / Status Banner */}
         {banner && (
           <div
-            className={`no-print flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xs ${
+            className={`no-print flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[13px] font-medium ${
               banner.kind === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
                 : banner.kind === "error"
-                ? "border-rose-200 bg-rose-50 text-rose-950"
-                : "border-indigo-200 bg-indigo-50 text-indigo-950"
+                ? "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]"
+                : "border-[#C7D2FE] bg-[#EEF2FF] text-[#312E81]"
             }`}
           >
             <span className="flex items-center gap-2">
               {banner.kind === "success" ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
               ) : banner.kind === "error" ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#E11D48]" />
               ) : (
-                <Info className="h-4 w-4 shrink-0 text-indigo-600" />
+                <Info className="h-4 w-4 shrink-0 text-[#4F46E5]" />
               )}
               {banner.text}
             </span>
             <button
               type="button"
               onClick={() => setBanner(null)}
-              className="shrink-0 text-[11px] font-bold underline opacity-75 hover:opacity-100"
+              className="shrink-0 text-[12px] font-semibold underline opacity-80 hover:opacity-100"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Row 1: 4 Executive KPIs */}
-        <div className="no-print space-y-5">
+        {/* Compact 4-KPI Executive Strip (Persistent Above Tabs) */}
+        <div className="no-print">
           <KpiStrip
             kpis={summary.kpis}
             activeTypeFilter={typeFilter}
@@ -337,78 +357,113 @@ export default function App() {
               setTypeFilter(t);
             }}
           />
-
-          {/* Row 2: Visual Carrier / Problem Type Breakdown + Clickable Top 3 Fixes */}
-          <AnalyticsAndFixes
-            byCarrier={summary.by_carrier}
-            byType={summary.by_exception_type}
-            top3Fixes={summary.top_3_fixes}
-            activeCarrier={carrierFilter}
-            activeType={typeFilter}
-            onFilterCarrier={(code) => {
-              setActiveTab("exceptions");
-              setCarrierFilter((prev) => (prev === code ? "ALL" : code));
-            }}
-            onFilterType={(t) => {
-              setActiveTab("exceptions");
-              setTypeFilter((prev) => (prev === t ? "ALL" : t));
-            }}
-          />
         </div>
 
-        {/* Row 3: Workspace Navigation Tabs */}
-        <nav className="no-print inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-indigo-100/90 bg-white/90 p-1.5 shadow-sm backdrop-blur-xs">
-          {[
-            { id: "exceptions" as const, label: `Reconciliation & Side-by-Side (${exceptions.length})`, icon: Filter },
-            { id: "diagnosis" as const, label: "Root Causes & Emails", icon: MailCheck },
-            { id: "quarantine" as const, label: `Quarantine Inbox (${pendingQuarantine})`, icon: ShieldAlert },
-            { id: "audit" as const, label: `Runs, Schema Drift & Audit (${audit_log.length})`, icon: History },
-            { id: "handover" as const, label: "30-Day Recovery Plan", icon: FileText },
-          ].map(({ id, label, icon: Icon }) => {
+        {/* Sleek Segmented 6-Tab Navigation Bar */}
+        <nav
+          aria-label="Workspace Sections"
+          className="no-print flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white p-1"
+        >
+          {tabs.map(({ id, label, badge, icon: Icon }) => {
             const active = activeTab === id;
+            const showPendingWarn = id === "quarantine" && pendingQuarantine > 0;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all duration-150 ${
                   active
-                    ? "bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-indigo-50/70 hover:text-indigo-950"
+                    ? "bg-[#4F46E5] text-white"
+                    : "text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-                {id === "quarantine" && pendingQuarantine > 0 && !active && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{label}</span>
+                {badge !== undefined && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : showPendingWarn
+                        ? "bg-[#FFFBEB] text-[#D97706]"
+                        : "bg-[#F1F5F9] text-[#475569]"
+                    }`}
+                  >
+                    {badge}
+                  </span>
                 )}
               </button>
             );
           })}
         </nav>
 
-        {/* Tab 1: Exceptions Filter Table + 3-System Side-by-Side Inspector */}
+        {/* Tab 1: Overview & Fixes (Analytics + Ranked Fixes Above the Fold) */}
+        {activeTab === "overview" && (
+          <div className="no-print">
+            <AnalyticsAndFixes
+              byCarrier={summary.by_carrier}
+              byType={summary.by_exception_type}
+              top3Fixes={summary.top_3_fixes}
+              activeCarrier={carrierFilter}
+              activeType={typeFilter}
+              onFilterCarrier={(code) => {
+                setActiveTab("exceptions");
+                setCarrierFilter((prev) => (prev === code ? "ALL" : code));
+              }}
+              onFilterType={(t) => {
+                setActiveTab("exceptions");
+                setTypeFilter((prev) => (prev === t ? "ALL" : t));
+              }}
+            />
+          </div>
+        )}
+
+        {/* Tab 2: Exceptions & Inspector (Full-Height Dedicated Workspace) */}
         {activeTab === "exceptions" && (
-          <section className="space-y-4">
-            {/* Search & Filters Card */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <div className="flex flex-wrap items-center gap-3">
+          <section className="no-print space-y-4">
+            {/* Search & Filter Pills Bar */}
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative min-w-[220px] flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by Order ID, customer name, or issue description…"
-                    className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                    placeholder="Search Order ID, customer, or issue…"
+                    className="w-full rounded-lg border border-[#CBD5E1] bg-white py-1.5 pr-3 pl-9 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
                   />
+                </div>
+
+                {/* Quick Problem Type Filter Pills */}
+                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+                  {TYPE_PILL_FILTERS.map((pill) => {
+                    const isPillActive = typeFilter === pill.value;
+                    return (
+                      <button
+                        key={pill.value}
+                        type="button"
+                        onClick={() =>
+                          setTypeFilter(isPillActive && pill.value !== "ALL" ? "ALL" : pill.value)
+                        }
+                        className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-all duration-150 ${
+                          isPillActive
+                            ? "bg-[#4F46E5] text-white"
+                            : "text-[#64748B] hover:bg-white hover:text-[#0F172A]"
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <select
                   value={carrierFilter}
                   onChange={(e) => setCarrierFilter(e.target.value)}
                   aria-label="Filter by Carrier"
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
                 >
                   <option value="ALL">All Carriers</option>
                   {filter_options.carriers.map((c) => (
@@ -422,7 +477,7 @@ export default function App() {
                   value={tierFilter}
                   onChange={(e) => setTierFilter(e.target.value)}
                   aria-label="Filter by Customer Tier"
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-medium text-[#0F172A] focus:border-[#4F46E5] focus:outline-none"
                 >
                   <option value="ALL">All Tiers</option>
                   {filter_options.tiers.map((t) => (
@@ -431,31 +486,16 @@ export default function App() {
                     </option>
                   ))}
                 </select>
-
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  aria-label="Filter by Exception Type"
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="ALL">All Problem Types</option>
-                  {filter_options.exception_types.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                  <option value="SLA breach,Stalled shipment">SLA breach + Stalled shipment</option>
-                </select>
               </div>
 
               {hasActiveFilters && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-[11px]">
-                  <span className="font-semibold text-slate-500">Active filters:</span>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-2.5 text-[12px]">
+                  <span className="font-semibold text-[#64748B]">Active:</span>
                   {carrierFilter !== "ALL" && (
                     <button
                       type="button"
                       onClick={() => setCarrierFilter("ALL")}
-                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5] hover:bg-[#E0E7FF]"
                     >
                       Carrier: {carrierNameMap.get(carrierFilter) || carrierFilter}
                       <X className="h-3 w-3" />
@@ -465,7 +505,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setTierFilter("ALL")}
-                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5] hover:bg-[#E0E7FF]"
                     >
                       Tier: {tierFilter}
                       <X className="h-3 w-3" />
@@ -475,7 +515,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setTypeFilter("ALL")}
-                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5] hover:bg-[#E0E7FF]"
                     >
                       Type: {typeFilter}
                       <X className="h-3 w-3" />
@@ -485,7 +525,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5] hover:bg-[#E0E7FF]"
                     >
                       Search: &ldquo;{searchQuery}&rdquo;
                       <X className="h-3 w-3" />
@@ -494,9 +534,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="ml-auto font-semibold text-slate-600 underline hover:text-slate-900"
+                    className="ml-auto font-semibold text-[#64748B] underline hover:text-[#0F172A]"
                   >
-                    Clear Filters
+                    Clear All
                   </button>
                 </div>
               )}
@@ -504,22 +544,25 @@ export default function App() {
 
             {/* Split Master-Detail Grid */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {/* Left: Clickable Exception List */}
-              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-5">
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-3 text-xs font-bold text-slate-800">
-                  <span>Issues Requiring Attention ({exceptions.length})</span>
-                  <span className="text-[11px] font-medium text-slate-500">Click any row →</span>
+              {/* Left: Scrollable Exception List */}
+              <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white lg:col-span-5">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[13px] font-semibold text-[#0F172A]">
+                  <span>
+                    Issues Requiring Attention (
+                    <span className="font-mono tabular-nums">{exceptions.length}</span>)
+                  </span>
+                  <span className="text-[12px] font-medium text-[#64748B]">Select row to compare</span>
                 </div>
-                <div className="max-h-[660px] divide-y divide-slate-100 overflow-y-auto">
+                <div className="max-h-[680px] divide-y divide-[#F1F5F9] overflow-y-auto">
                   {exceptions.length === 0 ? (
                     <div className="p-8 text-center">
-                      <p className="text-xs font-semibold text-slate-700">
-                        No exceptions match the selected filters.
+                      <p className="text-[13px] font-semibold text-[#0F172A]">
+                        No exceptions match your active filters.
                       </p>
                       <button
                         type="button"
                         onClick={clearAllFilters}
-                        className="mt-2.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="mt-3 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
                       >
                         Show All Exceptions
                       </button>
@@ -527,38 +570,40 @@ export default function App() {
                   ) : (
                     exceptions.map((exc) => {
                       const isSelected = exc.exception_id === selectedExceptionId;
-                      const resBadge = RESOLUTION_BADGE_MAP[exc.resolution_status] ?? RESOLUTION_BADGE_MAP.open;
+                      const resBadge =
+                        RESOLUTION_BADGE_MAP[exc.resolution_status] ?? RESOLUTION_BADGE_MAP.open;
                       return (
                         <button
                           key={exc.exception_id}
                           type="button"
                           onClick={() => setSelectedExceptionId(exc.exception_id)}
-                          className={`w-full px-4 py-3.5 text-left transition ${
+                          className={`w-full border-l-[3px] px-4 py-3.5 text-left transition-all duration-150 ${
                             isSelected
-                              ? "border-l-4 border-l-indigo-600 bg-indigo-50/60"
-                              : "border-l-4 border-l-transparent hover:bg-slate-50/90"
+                              ? "border-l-[#4F46E5] bg-[#EEF2FF]/75"
+                              : "border-l-transparent hover:bg-[#F8FAFC]"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-bold text-slate-950">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-[13px] font-semibold text-[#0F172A]">
                                   {exc.customer_name || "Unmatched ERP"}
                                 </span>
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                                <span className="rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#334155] tabular-nums">
                                   {exc.order_id}
                                 </span>
                               </div>
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                    EXCEPTION_BADGE_MAP[exc.exception_type] || "bg-slate-100 text-slate-700"
+                                  className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                    EXCEPTION_BADGE_MAP[exc.exception_type] ||
+                                    "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
                                   }`}
                                 >
                                   {exc.exception_type}
                                 </span>
                                 <span
-                                  className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                                     TIER_BADGE_MAP[exc.customer_tier] || TIER_BADGE_MAP.Unknown
                                   }`}
                                 >
@@ -566,16 +611,16 @@ export default function App() {
                                 </span>
                               </div>
                             </div>
-                            <span className="shrink-0 text-sm font-bold text-rose-600 tabular-nums">
+                            <span className="shrink-0 font-mono text-[14px] font-bold text-[#E11D48] tabular-nums">
                               {formatUsd(exc.impact_usd)}
                             </span>
                           </div>
-                          <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                          <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[#64748B]">
                             {exc.summary}
                           </p>
-                          <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+                          <div className="mt-2 flex items-center justify-between text-[11px] text-[#64748B]">
                             <span className="font-medium">{exc.carrier_name}</span>
-                            <span className={`rounded-md border px-1.5 py-0.5 font-semibold ${resBadge.cls}`}>
+                            <span className={`rounded-md border px-2 py-0.5 font-semibold ${resBadge.cls}`}>
                               {resBadge.label}
                             </span>
                           </div>
@@ -598,11 +643,23 @@ export default function App() {
           </section>
         )}
 
-        {activeTab === "diagnosis" && <DiagnosisEmailsTab diagnosis={diagnosis} />}
+        {activeTab === "diagnosis" && (
+          <div className="no-print">
+            <DiagnosisEmailsTab diagnosis={diagnosis} />
+          </div>
+        )}
 
-        {activeTab === "quarantine" && <QuarantineTab items={quarantine} onReplay={handleReplay} />}
+        {activeTab === "quarantine" && (
+          <div className="no-print">
+            <QuarantineTab items={quarantine} onReplay={handleReplay} />
+          </div>
+        )}
 
-        {activeTab === "audit" && <AuditAndRunsTab runs={ingestion_runs} auditLog={audit_log} />}
+        {activeTab === "audit" && (
+          <div className="no-print">
+            <AuditAndRunsTab runs={ingestion_runs} auditLog={audit_log} />
+          </div>
+        )}
 
         {activeTab === "handover" && <HandoverPreviewTab summary={summary} />}
       </main>

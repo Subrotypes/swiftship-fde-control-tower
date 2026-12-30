@@ -30,21 +30,21 @@ export function formatShortDate(iso: string | null | undefined): string {
 }
 
 export const EXCEPTION_BADGE_MAP: Record<string, string> = {
-  "SLA breach": "bg-indigo-50 text-indigo-700 border-indigo-200",
-  "Billing overcharge": "bg-rose-50 text-rose-700 border-rose-200",
-  "Stalled shipment": "bg-amber-50 text-amber-800 border-amber-200",
-  "Orphan or conflict": "bg-purple-50 text-purple-700 border-purple-200",
+  "SLA breach": "bg-[#FFF1F2] text-[#E11D48] border-[#FECDD3]",
+  "Billing overcharge": "bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]",
+  "Stalled shipment": "bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]",
+  "Orphan or conflict": "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]",
 };
 
 export const RESOLUTION_BADGE_MAP: Record<string, { label: string; cls: string }> = {
-  open: { label: "Open", cls: "bg-slate-100 text-slate-700 border-slate-200" },
-  dispute_approved: { label: "Dispute Approved", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  resolved: { label: "Resolved", cls: "bg-teal-50 text-teal-700 border-teal-200" },
-  escalated: { label: "Escalated", cls: "bg-orange-50 text-orange-700 border-orange-200" },
+  open: { label: "Open", cls: "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]" },
+  dispute_approved: { label: "Dispute Approved", cls: "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]" },
+  resolved: { label: "Resolved", cls: "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]" },
+  escalated: { label: "Escalated", cls: "bg-[#FFF1F2] text-[#E11D48] border-[#FECDD3]" },
 };
 
 export const TIER_BADGE_MAP: Record<string, string> = {
-  Enterprise: "bg-slate-900 text-white border-slate-900",
-  Standard: "bg-slate-100 text-slate-700 border-slate-300",
-  Unknown: "bg-purple-100 text-purple-800 border-purple-200",
+  Enterprise: "bg-[#0F172A] text-white border-[#0F172A]",
+  Standard: "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]",
+  Unknown: "bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]",
 };

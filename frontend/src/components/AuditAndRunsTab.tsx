@@ -9,65 +9,74 @@ interface AuditAndRunsTabProps {
 
 export function AuditAndRunsTab({ runs, auditLog }: AuditAndRunsTabProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Ingestion Runs & Schema Drift */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-7">
-        <div className="border-b border-slate-100 pb-3.5">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <Layers className="h-4 w-4 text-indigo-600" />
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Left: Ingestion Runs & Schema Drift */}
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-7">
+        <div className="border-b border-[#E2E8F0] pb-4">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0F172A]">
+            <Layers className="h-4 w-4 text-[#4F46E5]" />
             Data Load History &amp; Column Auto-Mapping
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Every uploaded feed safely skips duplicate rows, isolates malformed lines, and adapts automatically to renamed spreadsheet columns.
+          <p className="mt-0.5 text-[13px] text-[#64748B]">
+            Every ingested feed safely skips duplicate rows, isolates malformed lines, and adapts automatically to renamed spreadsheet columns.
           </p>
         </div>
 
-        <div className="mt-3.5 space-y-3">
+        <div className="mt-4 space-y-3">
           {runs.map((run) => (
-            <div key={run.id} className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 text-xs">
+            <div key={run.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-bold text-slate-900">{run.batch_label}</span>
-                <span className="text-[11px] font-medium text-slate-500">{formatShortDate(run.run_at)}</span>
+                <span className="font-mono text-[13px] font-bold text-[#0F172A]">{run.batch_label}</span>
+                <span className="font-mono text-[12px] font-medium text-[#64748B] tabular-nums">
+                  {formatShortDate(run.run_at)}
+                </span>
               </div>
 
-              <div className="mt-2.5 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-3">
-                <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
-                  <div className="font-bold text-slate-800">ERP Orders ({run.erp_total})</div>
-                  <div className="mt-0.5 text-slate-600">
-                    <span className="font-semibold text-emerald-700">+{run.erp_inserted} added</span> ·{" "}
-                    {run.erp_duplicates} duplicate skipped ·{" "}
-                    <span className="font-semibold text-rose-600">{run.erp_quarantined} held</span>
+              <div className="mt-3 grid grid-cols-1 gap-2.5 text-[12px] sm:grid-cols-3">
+                <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
+                  <div className="font-semibold text-[#0F172A]">
+                    ERP Orders (<span className="font-mono tabular-nums">{run.erp_total}</span>)
+                  </div>
+                  <div className="mt-1 font-mono text-[12px] text-[#64748B] tabular-nums">
+                    <span className="font-semibold text-[#059669]">+{run.erp_inserted} added</span> ·{" "}
+                    {run.erp_duplicates} dup ·{" "}
+                    <span className="font-semibold text-[#D97706]">{run.erp_quarantined} held</span>
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
-                  <div className="font-bold text-slate-800">Tracking ({run.tracking_total})</div>
-                  <div className="mt-0.5 text-slate-600">
-                    <span className="font-semibold text-emerald-700">+{run.tracking_inserted} added</span> ·{" "}
-                    {run.tracking_duplicates} duplicate skipped ·{" "}
-                    <span className="font-semibold text-rose-600">{run.tracking_quarantined} held</span>
+                <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
+                  <div className="font-semibold text-[#0F172A]">
+                    Tracking (<span className="font-mono tabular-nums">{run.tracking_total}</span>)
+                  </div>
+                  <div className="mt-1 font-mono text-[12px] text-[#64748B] tabular-nums">
+                    <span className="font-semibold text-[#059669]">+{run.tracking_inserted} added</span> ·{" "}
+                    {run.tracking_duplicates} dup ·{" "}
+                    <span className="font-semibold text-[#D97706]">{run.tracking_quarantined} held</span>
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
-                  <div className="font-bold text-slate-800">Billing ({run.billing_total})</div>
-                  <div className="mt-0.5 text-slate-600">
-                    <span className="font-semibold text-emerald-700">+{run.billing_inserted} added</span> ·{" "}
-                    {run.billing_duplicates} duplicate skipped ·{" "}
-                    <span className="font-semibold text-rose-600">{run.billing_quarantined} held</span>
+                <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
+                  <div className="font-semibold text-[#0F172A]">
+                    Billing (<span className="font-mono tabular-nums">{run.billing_total}</span>)
+                  </div>
+                  <div className="mt-1 font-mono text-[12px] text-[#64748B] tabular-nums">
+                    <span className="font-semibold text-[#059669]">+{run.billing_inserted} added</span> ·{" "}
+                    {run.billing_duplicates} dup ·{" "}
+                    <span className="font-semibold text-[#D97706]">{run.billing_quarantined} held</span>
                   </div>
                 </div>
               </div>
 
               {run.schema_mappings.length > 0 && (
-                <div className="mt-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-950">
-                    <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />
-                    Renamed Spreadsheet Columns Auto-Mapped ({run.schema_mappings.length}):
+                <div className="mt-3 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF]/70 p-3">
+                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#312E81]">
+                    <ArrowRightLeft className="h-3.5 w-3.5 text-[#4F46E5]" />
+                    Renamed Spreadsheet Columns Auto-Mapped (
+                    <span className="font-mono tabular-nums">{run.schema_mappings.length}</span>):
                   </div>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {run.schema_mappings.map((m, idx) => (
                       <span
                         key={`${m.source}-${m.original_column}-${idx}`}
-                        className="rounded-md border border-indigo-200 bg-white px-2 py-0.5 font-mono text-[10px] text-indigo-900"
+                        className="rounded-md border border-[#C7D2FE] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#4F46E5]"
                       >
                         [{m.source}] {m.original_column} → {m.mapped_to}
                       </span>
@@ -80,42 +89,42 @@ export function AuditAndRunsTab({ runs, auditLog }: AuditAndRunsTabProps) {
         </div>
       </section>
 
-      {/* Immutable Audit Log */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-5">
-        <div className="border-b border-slate-100 pb-3.5">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <History className="h-4 w-4 text-emerald-600" />
+      {/* Right: Immutable Audit Log */}
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-5">
+        <div className="border-b border-[#E2E8F0] pb-4">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0F172A]">
+            <History className="h-4 w-4 text-[#059669]" />
             Operations Audit Log
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Permanent record of every dispute approval, resolution, escalation, and replayed quarantine fix.
+          <p className="mt-0.5 text-[13px] text-[#64748B]">
+            Permanent trail of every dispute approval, resolution, escalation, and replayed quarantine fix.
           </p>
         </div>
 
         {auditLog.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs leading-relaxed text-slate-500">
-            No operator decisions recorded yet. Click Approve Dispute, Mark Resolved, Escalate, or Fix &amp; Replay to log activity here.
+          <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-[13px] leading-relaxed text-[#64748B]">
+            No operator decisions recorded yet. Use Approve Dispute, Mark Resolved, Escalate, or Fix &amp; Replay to log activity here.
           </div>
         ) : (
-          <ul className="mt-3.5 max-h-[540px] space-y-2.5 overflow-y-auto pr-1">
+          <ul className="mt-4 max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
             {auditLog.map((entry) => (
               <li
                 key={entry.id}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 text-xs"
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3.5 text-[13px]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-md bg-slate-950 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                  <span className="rounded-md bg-[#0F172A] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
                     {entry.action}
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-slate-800">
+                  <span className="font-mono text-[12px] font-semibold text-[#0F172A] tabular-nums">
                     {entry.order_id}
                     {entry.impact_usd > 0 ? ` · ${formatUsd(entry.impact_usd)}` : ""}
                   </span>
                 </div>
-                <p className="mt-1.5 text-slate-700">{entry.note}</p>
-                <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400">
+                <p className="mt-2 text-[13px] text-[#334155]">{entry.note}</p>
+                <div className="mt-2 flex items-center justify-between text-[12px] text-[#64748B]">
                   <span>By {entry.actor}</span>
-                  <span>{formatShortDate(entry.timestamp)}</span>
+                  <span className="font-mono tabular-nums">{formatShortDate(entry.timestamp)}</span>
                 </div>
               </li>
             ))}

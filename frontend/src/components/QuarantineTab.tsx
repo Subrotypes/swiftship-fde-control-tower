@@ -130,98 +130,98 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-[15px] font-semibold text-[#0F172A]">
               Quarantine Inbox — Unreadable &amp; Malformed Records
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Broken spreadsheets never crash the pipeline or silently disappear. Edit any held record below and replay it safely.
+            <p className="mt-0.5 text-[13px] text-[#64748B]">
+              Broken spreadsheets never crash the pipeline or silently disappear. Edit any held record and replay it into reconciliation.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-semibold text-rose-700">
+          <div className="flex items-center gap-2 font-mono text-[12px] tabular-nums">
+            <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 font-semibold text-[#D97706]">
               {pendingCount} Pending
             </span>
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">
+            <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 font-semibold text-[#059669]">
               {replayedCount} Replayed
             </span>
           </div>
         </div>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-[#E2E8F0] text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
                 <th className="py-2.5 pr-3">ID &amp; Source</th>
-                <th className="py-2.5 px-3">Record</th>
-                <th className="py-2.5 px-3">Why It Was Held</th>
-                <th className="py-2.5 px-3">Key Fields</th>
-                <th className="py-2.5 px-3">Status</th>
+                <th className="px-3 py-2.5">Record</th>
+                <th className="px-3 py-2.5">Quarantine Reason</th>
+                <th className="px-3 py-2.5">Key Fields</th>
+                <th className="px-3 py-2.5">Status</th>
                 <th className="py-2.5 pl-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F1F5F9]">
               {items.map((item) => {
                 const summaryFields = summarizePayload(item.raw_payload);
                 return (
-                  <tr key={item.quarantine_id} className="transition hover:bg-slate-50/70">
+                  <tr key={item.quarantine_id} className="transition-colors duration-150 hover:bg-[#F8FAFC]">
                     <td className="py-3.5 pr-3 align-top">
-                      <div className="font-mono text-[11px] font-semibold text-slate-900">
+                      <div className="font-mono text-[12px] font-semibold text-[#0F172A] tabular-nums">
                         {item.quarantine_id}
                       </div>
-                      <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+                      <span className="mt-1 inline-block rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#475569] uppercase">
                         {item.source_system}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 align-top font-mono font-semibold text-slate-800">
+                    <td className="px-3 py-3.5 align-top font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
                       {item.record_key}
                     </td>
-                    <td className="py-3.5 px-3 align-top">
-                      <div className="inline-flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-800">
-                        <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                    <td className="px-3 py-3.5 align-top">
+                      <div className="inline-flex items-start gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#B45309]">
+                        <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                         {item.reason}
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 align-top">
-                      <div className="flex max-w-xs flex-wrap gap-1">
+                    <td className="px-3 py-3.5 align-top">
+                      <div className="flex max-w-xs flex-wrap gap-1.5">
                         {summaryFields.map((f) => (
                           <span
                             key={f.label}
-                            className={`rounded border px-1.5 py-0.5 text-[10px] ${
+                            className={`rounded-md border px-2 py-0.5 text-[11px] ${
                               f.value === "(blank)"
-                                ? "border-amber-300 bg-amber-50 font-semibold text-amber-800"
-                                : "border-slate-200 bg-slate-50 text-slate-700"
+                                ? "border-[#FECDD3] bg-[#FFF1F2] font-semibold text-[#E11D48]"
+                                : "border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]"
                             }`}
                           >
-                            <span className="text-slate-400">{f.label}:</span>{" "}
-                            <span className="font-mono font-medium">{f.value}</span>
+                            <span className="text-[#64748B]">{f.label}:</span>{" "}
+                            <span className="font-mono font-semibold tabular-nums">{f.value}</span>
                           </span>
                         ))}
                       </div>
-                      <details className="mt-1.5">
-                        <summary className="cursor-pointer text-[10px] font-medium text-slate-400 hover:text-slate-600">
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-[12px] font-medium text-[#4F46E5] hover:underline">
                           View raw JSON
                         </summary>
-                        <pre className="mt-1 max-w-xs overflow-x-auto rounded border border-slate-200 bg-slate-50 p-2 font-mono text-[10px] text-slate-700">
+                        <pre className="mt-1.5 max-w-xs overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#334155]">
                           {JSON.stringify(item.raw_payload, null, 2)}
                         </pre>
                       </details>
                     </td>
-                    <td className="py-3.5 px-3 align-top">
+                    <td className="px-3 py-3.5 align-top">
                       {item.status === "replayed" ? (
                         <div>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            <CheckCircle2 className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-semibold text-[#059669]">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
                             Replayed
                           </span>
-                          <div className="mt-1 text-[10px] text-slate-400">
+                          <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
                             {formatShortDate(item.replayed_at)}
                           </div>
                         </div>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                        <span className="inline-flex items-center rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[12px] font-semibold text-[#D97706]">
                           Pending
                         </span>
                       )}
@@ -231,7 +231,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                         <button
                           type="button"
                           onClick={() => openEditor(item)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-600"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[12px] font-semibold text-white transition-all duration-150 hover:bg-[#4F46E5]"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                           Fix &amp; Replay
@@ -248,33 +248,35 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
 
       {/* Inline Fix & Replay Modal */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-[15px] font-semibold text-[#0F172A]">
                   Fix &amp; Replay Held {editingItem.source_system.toUpperCase()} Record
                 </h3>
-                <p className="font-mono text-[11px] text-slate-500">{editingItem.quarantine_id}</p>
+                <p className="mt-0.5 font-mono text-[12px] text-[#64748B] tabular-nums">
+                  {editingItem.quarantine_id}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingItem(null)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-[#64748B] transition-colors hover:bg-[#F8FAFC] hover:text-[#0F172A]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-5">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
-                <div className="font-bold">Failure Reason: {editingItem.reason}</div>
-                <div className="mt-1 text-[11px] text-amber-800">How to fix: {suggestFixHint(editingItem)}</div>
+              <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13px] text-[#92400E]">
+                <div className="font-semibold">Failure Reason: {editingItem.reason}</div>
+                <div className="mt-1 text-[12px]">How to fix: {suggestFixHint(editingItem)}</div>
               </div>
 
               {errorMsg && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                <div className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-3 text-[13px] font-medium text-[#E11D48]">
                   Validation failed: {errorMsg}
                 </div>
               )}
@@ -286,15 +288,17 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                   return (
                     <div
                       key={key}
-                      className={`rounded-xl border p-2.5 ${
-                        isSuspect ? "border-amber-300 bg-amber-50/40" : "border-slate-200/80 bg-white"
+                      className={`rounded-xl border p-3 ${
+                        isSuspect
+                          ? "border-[#FDE68A] bg-[#FFFBEB]/50"
+                          : "border-[#E2E8F0] bg-white"
                       }`}
                     >
                       <label className="block">
-                        <span className="flex items-center justify-between font-mono text-[11px] font-semibold text-slate-700">
+                        <span className="flex items-center justify-between font-mono text-[12px] font-semibold text-[#334155]">
                           {key}
                           {isSuspect && (
-                            <span className="rounded bg-amber-200/80 px-1.5 py-0.5 font-sans text-[10px] font-bold text-amber-900">
+                            <span className="rounded bg-[#D97706] px-1.5 py-0.5 font-sans text-[10px] font-bold text-white uppercase">
                               Needs fix
                             </span>
                           )}
@@ -305,11 +309,11 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                           onChange={(e) =>
                             setEditedFields((prev) => ({ ...prev, [key]: e.target.value }))
                           }
-                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          className="mt-1.5 w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-[13px] text-[#0F172A] focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
                         />
                       </label>
                       {quickChoices && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
+                        <div className="mt-2 flex flex-wrap gap-1.5">
                           {quickChoices.map((opt) => (
                             <button
                               key={opt.value}
@@ -317,10 +321,10 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                               onClick={() =>
                                 setEditedFields((prev) => ({ ...prev, [key]: opt.value }))
                               }
-                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 ${
                                 val === opt.value
-                                  ? "border-indigo-500 bg-indigo-50 text-indigo-800"
-                                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                                  ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
+                                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:bg-white"
                               }`}
                             >
                               {opt.label}
@@ -333,18 +337,18 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                 })}
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] pt-3.5">
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-4 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#047857] disabled:opacity-50"
                 >
                   {submitting ? (
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" />

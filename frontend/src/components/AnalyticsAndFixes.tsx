@@ -1,4 +1,4 @@
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { CarrierBreakdown, RankedFix, TypeBreakdown } from "../types";
 import { formatUsd } from "../utils/format";
 
@@ -13,33 +13,27 @@ interface AnalyticsAndFixesProps {
 }
 
 const TYPE_META: Record<string, { barClass: string; dotClass: string; hint: string }> = {
-  "Billing overcharge": {
-    barClass: "bg-gradient-to-r from-rose-500 to-pink-500",
-    dotClass: "bg-rose-500",
-    hint: "Over-rate, FX, duplicate & cancelled bills",
-  },
   "SLA breach": {
-    barClass: "bg-gradient-to-r from-indigo-600 to-blue-500",
-    dotClass: "bg-indigo-600",
+    barClass: "bg-[#E11D48]",
+    dotClass: "bg-[#E11D48]",
     hint: "Delivered late or missed delivery deadline",
   },
-  "Orphan or conflict": {
-    barClass: "bg-gradient-to-r from-violet-600 to-purple-500",
-    dotClass: "bg-violet-600",
-    hint: "Missing order match or conflicting status",
+  "Billing overcharge": {
+    barClass: "bg-[#D97706]",
+    dotClass: "bg-[#D97706]",
+    hint: "Over-rate, FX, duplicate & cancelled bills",
   },
   "Stalled shipment": {
-    barClass: "bg-gradient-to-r from-amber-500 to-orange-500",
-    dotClass: "bg-amber-500",
+    barClass: "bg-[#2563EB]",
+    dotClass: "bg-[#2563EB]",
     hint: "No tracking scan for 48+ hours in transit",
   },
+  "Orphan or conflict": {
+    barClass: "bg-[#334155]",
+    dotClass: "bg-[#334155]",
+    hint: "Missing order match or conflicting status",
+  },
 };
-
-const RANK_BADGE_CLASSES = [
-  "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xs shadow-indigo-500/30",
-  "bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs shadow-rose-500/30",
-  "bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-xs shadow-emerald-500/30",
-];
 
 export function AnalyticsAndFixes({
   byCarrier,
@@ -64,28 +58,34 @@ export function AnalyticsAndFixes({
   };
 
   return (
-    <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left: Carrier Breakdown */}
-      <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm backdrop-blur-xs lg:col-span-4">
+    <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Column 1 (4/12): Dollar Risk by Carrier */}
+      <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Dollar Risk by Carrier</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Click any carrier to filter issues</p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[#0F172A]">Dollar Risk by Carrier</h2>
+              <p className="mt-0.5 text-[13px] text-[#64748B]">
+                Click a carrier to drill into its exceptions
+              </p>
+            </div>
+          </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-600">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12px] font-medium text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+              <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
               SLA
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+              <span className="h-2 w-2 rounded-full bg-[#D97706]" />
               Overcharge
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
               Stalled
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-violet-500" />
+              <span className="h-2 w-2 rounded-full bg-[#334155]" />
               Conflict
             </span>
           </div>
@@ -105,53 +105,55 @@ export function AnalyticsAndFixes({
                   key={c.carrier_code}
                   type="button"
                   onClick={() => onFilterCarrier(c.carrier_code)}
-                  className={`w-full rounded-xl border p-3 text-left transition-all ${
+                  className={`group w-full rounded-xl border p-3.5 text-left transition-all duration-150 ${
                     isSelected
-                      ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20"
-                      : "border-slate-200/80 bg-slate-50/70 hover:border-indigo-200 hover:bg-indigo-50/30"
+                      ? "border-[#4F46E5] bg-[#EEF2FF]/60 ring-1 ring-[#4F46E5]/20"
+                      : "border-[#E2E8F0] bg-[#F8FAFC]/60 hover:border-[#CBD5E1] hover:bg-white"
                   }`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-xs font-bold text-slate-900">{c.carrier_name}</span>
-                      <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {c.count} issues
+                      <span className="truncate text-[13px] font-semibold text-[#0F172A] group-hover:text-[#4F46E5]">
+                        {c.carrier_name}
+                      </span>
+                      <span className="shrink-0 rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
+                        {c.count}
                       </span>
                     </div>
-                    <span className="shrink-0 text-sm font-bold text-slate-950 tabular-nums">
+                    <span className="shrink-0 font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
                       {formatUsd(c.total_usd)}
                     </span>
                   </div>
 
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                     <div
                       className="flex h-full overflow-hidden rounded-full transition-all duration-300"
                       style={{ width: `${barScalePct}%` }}
                     >
                       {c.sla_usd > 0 && (
                         <div
-                          className="h-full bg-gradient-to-r from-indigo-600 to-blue-500"
+                          className="h-full bg-[#E11D48]"
                           style={{ width: `${slaPct}%` }}
                           title={`SLA breach: ${formatUsd(c.sla_usd)}`}
                         />
                       )}
                       {c.overcharge_usd > 0 && (
                         <div
-                          className="h-full bg-gradient-to-r from-rose-500 to-pink-500"
+                          className="h-full bg-[#D97706]"
                           style={{ width: `${overPct}%` }}
                           title={`Overcharges: ${formatUsd(c.overcharge_usd)}`}
                         />
                       )}
                       {c.stalled_usd > 0 && (
                         <div
-                          className="h-full bg-gradient-to-r from-amber-400 to-orange-500"
+                          className="h-full bg-[#2563EB]"
                           style={{ width: `${stallPct}%` }}
                           title={`Stalled shipments: ${formatUsd(c.stalled_usd)}`}
                         />
                       )}
                       {c.orphan_usd > 0 && (
                         <div
-                          className="h-full bg-gradient-to-r from-violet-500 to-purple-600"
+                          className="h-full bg-[#334155]"
                           style={{ width: `${orphanPct}%` }}
                           title={`Orphans/conflicts: ${formatUsd(c.orphan_usd)}`}
                         />
@@ -165,17 +167,19 @@ export function AnalyticsAndFixes({
         </div>
       </div>
 
-      {/* Middle: Breakdown by Problem Type */}
-      <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm backdrop-blur-xs lg:col-span-4">
+      {/* Column 2 (4/12): Dollar Risk by Problem Type */}
+      <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Dollar Risk by Problem Type</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Click any category to filter the review list</p>
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">Dollar Risk by Problem Type</h2>
+          <p className="mt-0.5 text-[13px] text-[#64748B]">
+            Click a category to inspect affected orders
+          </p>
 
-          <div className="mt-4 space-y-2.5">
+          <div className="mt-4 space-y-3">
             {byType.map((item) => {
               const meta = TYPE_META[item.exception_type] || {
-                barClass: "bg-slate-600",
-                dotClass: "bg-slate-600",
+                barClass: "bg-[#334155]",
+                dotClass: "bg-[#334155]",
                 hint: "Verified reconciliation exception",
               };
               const isSelected = activeType === item.exception_type;
@@ -186,32 +190,32 @@ export function AnalyticsAndFixes({
                   key={item.exception_type}
                   type="button"
                   onClick={() => onFilterType(item.exception_type)}
-                  className={`w-full rounded-xl border p-2.5 text-left transition-all ${
+                  className={`group w-full rounded-xl border p-3.5 text-left transition-all duration-150 ${
                     isSelected
-                      ? "border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/20"
-                      : "border-slate-100 bg-slate-50/50 hover:border-slate-200 hover:bg-white"
+                      ? "border-[#4F46E5] bg-[#EEF2FF]/60 ring-1 ring-[#4F46E5]/20"
+                      : "border-[#E2E8F0] bg-[#F8FAFC]/60 hover:border-[#CBD5E1] hover:bg-white"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dotClass}`} />
-                        <span className="truncate text-xs font-bold text-slate-900">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dotClass}`} />
+                        <span className="truncate text-[13px] font-semibold text-[#0F172A] group-hover:text-[#4F46E5]">
                           {item.exception_type}
                         </span>
                       </div>
-                      <p className="mt-0.5 pl-4 text-[11px] text-slate-500">{meta.hint}</p>
+                      <p className="mt-1 pl-4 text-[12px] text-[#64748B]">{meta.hint}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-xs font-bold text-slate-950 tabular-nums">
+                      <div className="font-mono text-[14px] font-bold text-[#0F172A] tabular-nums">
                         {formatUsd(item.total_usd)}
                       </div>
-                      <div className="text-[10px] font-medium text-slate-400">
+                      <div className="mt-0.5 font-mono text-[11px] font-medium text-[#64748B] tabular-nums">
                         {item.count} {item.count === 1 ? "issue" : "issues"}
                       </div>
                     </div>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
                       style={{ width: `${widthPct}%` }}
@@ -224,46 +228,46 @@ export function AnalyticsAndFixes({
         </div>
       </div>
 
-      {/* Right: Top 3 Highest-Value Fixes */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm backdrop-blur-xs lg:col-span-4">
+      {/* Column 3 (4/12): Top 3 Highest-Value Fixes */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
         <div>
-          <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <Sparkles className="h-4 w-4 text-indigo-600" />
-            Top 3 Highest-Value Fixes
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">Ranked by exact monthly dollar recovery</p>
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">Top 3 Highest-Value Fixes</h2>
+          <p className="mt-0.5 text-[13px] text-[#64748B]">
+            Ranked by exact verified dollar recovery
+          </p>
         </div>
 
-        <div className="mt-4 space-y-2.5">
-          {top3Fixes.map((fix, idx) => (
+        <div className="mt-4 space-y-3">
+          {top3Fixes.map((fix) => (
             <button
               key={fix.key}
               type="button"
               onClick={() => handleFixClick(fix)}
-              className="group w-full rounded-xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/40 p-3 text-left transition-all hover:border-indigo-300 hover:shadow-xs"
+              className="group w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 p-3.5 text-left transition-all duration-150 hover:border-[#4F46E5]/50 hover:bg-white hover:shadow-xs"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2">
-                  <span
-                    className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                      RANK_BADGE_CLASSES[idx] || RANK_BADGE_CLASSES[0]
-                    }`}
-                  >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#0F172A] font-mono text-[11px] font-bold text-white tabular-nums">
                     {fix.rank}
                   </span>
-                  <span className="text-xs font-semibold leading-snug text-slate-900 group-hover:text-indigo-950">
+                  <span className="text-[13px] font-semibold leading-snug text-[#0F172A] group-hover:text-[#4F46E5]">
                     {fix.title}
                   </span>
                 </div>
-                <span className="shrink-0 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs shadow-emerald-500/20 tabular-nums">
+                <span className="shrink-0 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[12px] font-bold text-[#059669] tabular-nums">
                   {formatUsd(fix.savings_usd)}
                 </span>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{fix.action_plan}</p>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="font-medium text-slate-500">{fix.exception_count} issues impacted</span>
-                <span className="inline-flex items-center gap-0.5 font-semibold text-indigo-600 group-hover:underline">
-                  View {fix.category} <ArrowUpRight className="h-3 w-3" />
+              <p className="mt-2 pl-7 text-[13px] leading-relaxed text-[#64748B]">
+                {fix.action_plan}
+              </p>
+              <div className="mt-2.5 flex items-center justify-between pl-7 text-[12px]">
+                <span className="font-mono font-medium text-[#64748B] tabular-nums">
+                  {fix.exception_count} issues impacted
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[#4F46E5] group-hover:underline">
+                  Inspect {fix.category}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
               </div>
             </button>
