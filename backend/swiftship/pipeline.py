@@ -12,7 +12,7 @@ from swiftship.config import CARRIER_METADATA, DEFAULT_AS_OF_DT
 from swiftship.db import DEFAULT_DATA_DIR, get_connection, init_db, reset_db
 from swiftship.diagnose import build_diagnosis_and_emails
 from swiftship.ingest import ingest_records, load_seed_files, now_utc_iso, replay_quarantine_record
-from swiftship.reconcile import compute_financial_summary, reconcile_all
+from swiftship.reconcile import _carrier_display_name, compute_financial_summary, reconcile_all
 
 ACTION_TO_STATUS = {
     "Approve Dispute": "dispute_approved",
@@ -243,25 +243,20 @@ def apply_exception_action(
     }
 
 
-def get_exception_detail(conn: sqlite3.Connection, exception_id: str) -> Optional[dict[str, Any]]:
-    """Return side-by-side ERP, chronological Tracking, and Billing records for an exception."""
-    exc_row = conn.execute("SELECT * FROM exceptions WHERE exception_id = ?", (exception_id,)).fetchone()
-    if not exc_row:
-        return None
-    exc = dict(exc_row)
-    exc["details"] = json.loads(exc["details_json"])
-    exc["carrier_name"] = CARRIER_METADATA.get(exc["carrier_code"], {}).get("name", exc["carrier_code"])
-
-    oid = exc["order_id"]
-    order_row = conn.execute("SELECT * FROM orders WHERE order_id = ?", (oid,)).fetchone()
+def _fetch_order_records(
+    conn: sqlite3.Connection,
+    order_id: str,
+    exception_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Fetch normalized ERP, chronological tracking, billing, and audit records for an order_id."""
+    order_row = conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
     erp_record = dict(order_row) if order_row else None
 
     tracking_rows = conn.execute(
         "SELECT * FROM tracking_events WHERE order_id = ? ORDER BY event_ts ASC, arrival_seq ASC",
-        (oid,),
+        (order_id,),
     ).fetchall()
     tracking_records = [dict(r) for r in tracking_rows]
-    # Check if events arrived out of order relative to arrival_seq
     out_of_order_detected = False
     for idx in range(1, len(tracking_records)):
         if tracking_records[idx]["arrival_seq"] < tracking_records[idx - 1]["arrival_seq"]:
@@ -270,23 +265,207 @@ def get_exception_detail(conn: sqlite3.Connection, exception_id: str) -> Optiona
 
     invoice_rows = conn.execute(
         "SELECT * FROM invoices WHERE order_id = ? ORDER BY invoice_ts ASC, invoice_id ASC",
-        (oid,),
+        (order_id,),
     ).fetchall()
     invoice_records = [dict(r) for r in invoice_rows]
 
-    audit_rows = conn.execute(
-        "SELECT * FROM audit_log WHERE exception_id = ? OR order_id = ? ORDER BY id DESC LIMIT 20",
-        (exception_id, oid),
-    ).fetchall()
+    if exception_id:
+        audit_rows = conn.execute(
+            "SELECT * FROM audit_log WHERE exception_id = ? OR order_id = ? ORDER BY id DESC LIMIT 20",
+            (exception_id, order_id),
+        ).fetchall()
+    else:
+        audit_rows = conn.execute(
+            "SELECT * FROM audit_log WHERE order_id = ? ORDER BY id DESC LIMIT 20",
+            (order_id,),
+        ).fetchall()
 
     return {
-        "exception": exc,
         "erp_record": erp_record,
         "tracking_records": tracking_records,
         "out_of_order_detected": out_of_order_detected,
         "invoice_records": invoice_records,
         "audit_history": [dict(r) for r in audit_rows],
     }
+
+
+def get_exception_detail(conn: sqlite3.Connection, exception_id: str) -> Optional[dict[str, Any]]:
+    """Return side-by-side ERP, chronological Tracking, and Billing records for an exception."""
+    exc_row = conn.execute("SELECT * FROM exceptions WHERE exception_id = ?", (exception_id,)).fetchone()
+    if not exc_row:
+        return None
+    exc = dict(exc_row)
+    exc["details"] = json.loads(exc["details_json"])
+    exc["carrier_name"] = _carrier_display_name(exc["carrier_code"])
+
+    oid = exc["order_id"]
+    records = _fetch_order_records(conn, oid, exception_id=exception_id)
+    return {
+        "exception": exc,
+        **records,
+    }
+
+
+def get_order_detail(conn: sqlite3.Connection, order_id: str) -> Optional[dict[str, Any]]:
+    """Return unified 3-system records plus any linked exceptions for a single order_id (clean or flagged)."""
+    records = _fetch_order_records(conn, order_id)
+    exc_rows = conn.execute(
+        "SELECT * FROM exceptions WHERE order_id = ? ORDER BY impact_usd DESC, exception_id ASC",
+        (order_id,),
+    ).fetchall()
+    exceptions: list[dict[str, Any]] = []
+    for r in exc_rows:
+        item = dict(r)
+        item["details"] = json.loads(item["details_json"])
+        item["carrier_name"] = _carrier_display_name(item["carrier_code"])
+        exceptions.append(item)
+
+    erp = records["erp_record"]
+    tracking = records["tracking_records"]
+    invoices = records["invoice_records"]
+    if not erp and not tracking and not invoices and not exceptions:
+        return None
+
+    carrier_code = (
+        (erp or {}).get("carrier_code")
+        or (exceptions[0]["carrier_code"] if exceptions else "")
+        or (tracking[0]["carrier_code"] if tracking else "")
+        or (invoices[0]["carrier_code"] if invoices else "")
+        or "UNKNOWN"
+    )
+    customer_tier = (
+        (erp or {}).get("customer_tier")
+        or (exceptions[0]["customer_tier"] if exceptions else "")
+        or "Unknown"
+    )
+    total_impact_usd = round(sum(float(e["impact_usd"]) for e in exceptions), 2)
+
+    return {
+        "order_id": order_id,
+        "customer_name": (erp or {}).get("customer_name"),
+        "customer_tier": customer_tier,
+        "carrier_code": carrier_code,
+        "carrier_name": _carrier_display_name(carrier_code),
+        "health_status": "clean" if len(exceptions) == 0 else "flagged",
+        "total_impact_usd": total_impact_usd,
+        "exception_count": len(exceptions),
+        "exceptions": exceptions,
+        **records,
+    }
+
+
+def list_orders_summary(
+    conn: sqlite3.Connection,
+    carrier: Optional[str] = None,
+    tier: Optional[str] = None,
+    search: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """Return all reconciled orders (both healthy and flagged) ordered cleanly by order_id."""
+    orders_map = {
+        r["order_id"]: dict(r)
+        for r in conn.execute("SELECT * FROM orders ORDER BY order_id ASC").fetchall()
+    }
+
+    tracking_by_order: dict[str, list[dict[str, Any]]] = {}
+    for r in conn.execute(
+        "SELECT order_id, carrier_code, status, event_ts FROM tracking_events ORDER BY event_ts ASC, arrival_seq ASC"
+    ).fetchall():
+        tracking_by_order.setdefault(r["order_id"], []).append(dict(r))
+
+    invoices_by_order: dict[str, list[dict[str, Any]]] = {}
+    for r in conn.execute(
+        "SELECT order_id, carrier_code, invoiced_usd FROM invoices ORDER BY invoice_ts ASC, invoice_id ASC"
+    ).fetchall():
+        invoices_by_order.setdefault(r["order_id"], []).append(dict(r))
+
+    excs_by_order: dict[str, list[dict[str, Any]]] = {}
+    for r in conn.execute(
+        "SELECT exception_id, order_id, exception_type, carrier_code, customer_tier, impact_usd, resolution_status, summary FROM exceptions ORDER BY impact_usd DESC, exception_id ASC"
+    ).fetchall():
+        excs_by_order.setdefault(r["order_id"], []).append(dict(r))
+
+    all_order_ids = sorted(
+        set(orders_map.keys())
+        | set(tracking_by_order.keys())
+        | set(invoices_by_order.keys())
+        | set(excs_by_order.keys())
+    )
+
+    result: list[dict[str, Any]] = []
+    q_lower = search.strip().lower() if search and search.strip() else ""
+
+    for oid in all_order_ids:
+        erp = orders_map.get(oid)
+        t_list = tracking_by_order.get(oid, [])
+        i_list = invoices_by_order.get(oid, [])
+        e_list = excs_by_order.get(oid, [])
+
+        carrier_code = (
+            (erp or {}).get("carrier_code")
+            or (e_list[0]["carrier_code"] if e_list else "")
+            or (t_list[0]["carrier_code"] if t_list else "")
+            or (i_list[0]["carrier_code"] if i_list else "")
+            or "UNKNOWN"
+        )
+        carrier_name = _carrier_display_name(carrier_code)
+        customer_tier = (
+            (erp or {}).get("customer_tier")
+            or (e_list[0]["customer_tier"] if e_list else "")
+            or "Unknown"
+        )
+        customer_name = (erp or {}).get("customer_name")
+
+        if carrier and carrier != "ALL" and carrier_code != carrier:
+            continue
+        if tier and tier != "ALL" and customer_tier != tier:
+            continue
+
+        latest_trk = t_list[-1] if t_list else None
+        if q_lower:
+            haystack = " ".join(
+                [
+                    oid,
+                    customer_name or "",
+                    carrier_name,
+                    carrier_code,
+                    (latest_trk or {}).get("status", ""),
+                    " ".join(e["summary"] for e in e_list),
+                ]
+            ).lower()
+            if q_lower not in haystack:
+                continue
+
+        exc_count = len(e_list)
+        total_impact = round(sum(float(e["impact_usd"]) for e in e_list), 2)
+        total_invoiced = round(sum(float(inv["invoiced_usd"]) for inv in i_list), 2)
+
+        result.append(
+            {
+                "order_id": oid,
+                "in_erp": erp is not None,
+                "customer_name": customer_name,
+                "customer_tier": customer_tier,
+                "carrier_code": carrier_code,
+                "carrier_name": carrier_name,
+                "order_status": (erp or {}).get("order_status") or "Missing in ERP",
+                "promised_ts": (erp or {}).get("promised_ts"),
+                "contracted_rate_usd": (erp or {}).get("contracted_rate_usd"),
+                "order_value_usd": (erp or {}).get("order_value_usd"),
+                "created_ts": (erp or {}).get("created_ts"),
+                "tracking_count": len(t_list),
+                "latest_tracking_status": (latest_trk or {}).get("status"),
+                "latest_tracking_ts": (latest_trk or {}).get("event_ts"),
+                "invoice_count": len(i_list),
+                "total_invoiced_usd": total_invoiced,
+                "exception_count": exc_count,
+                "total_impact_usd": total_impact,
+                "exception_types": [e["exception_type"] for e in e_list],
+                "primary_exception_id": e_list[0]["exception_id"] if e_list else None,
+                "health_status": "clean" if exc_count == 0 else "flagged",
+            }
+        )
+
+    return result
 
 
 def get_dashboard_payload(
@@ -357,19 +536,31 @@ def get_dashboard_payload(
         rd["schema_mappings"] = json.loads(rd["schema_mappings_json"])
         ingestion_runs.append(rd)
 
+    orders_list = list_orders_summary(conn, carrier=carrier, tier=tier, search=search)
     diagnosis = build_diagnosis_and_emails(conn)
 
-    # Distinct filter options
+    # Distinct filter options across both exceptions and orders
+    carrier_codes = {
+        r["carrier_code"]
+        for r in conn.execute("SELECT DISTINCT carrier_code FROM exceptions UNION SELECT DISTINCT carrier_code FROM orders").fetchall()
+        if r["carrier_code"] is not None
+    }
     carriers = [
-        {"code": r["carrier_code"], "name": CARRIER_METADATA.get(r["carrier_code"], {}).get("name", "Unassigned / Unknown Carrier" if r["carrier_code"] in ("UNKNOWN", "") else r["carrier_code"])}
-        for r in conn.execute("SELECT DISTINCT carrier_code FROM exceptions ORDER BY carrier_code").fetchall()
+        {"code": code, "name": _carrier_display_name(code)}
+        for code in sorted(carrier_codes)
     ]
-    tiers = [r["customer_tier"] for r in conn.execute("SELECT DISTINCT customer_tier FROM exceptions ORDER BY customer_tier").fetchall()]
+    tier_set = {
+        r["customer_tier"]
+        for r in conn.execute("SELECT DISTINCT customer_tier FROM exceptions UNION SELECT DISTINCT customer_tier FROM orders").fetchall()
+        if r["customer_tier"] is not None
+    }
+    tiers = sorted(tier_set)
     types = [r["exception_type"] for r in conn.execute("SELECT DISTINCT exception_type FROM exceptions ORDER BY exception_type").fetchall()]
 
     return {
         "summary": summary,
         "exceptions": exceptions,
+        "orders": orders_list,
         "quarantine": quarantine_list,
         "diagnosis": diagnosis,
         "audit_log": [dict(r) for r in audit_rows],

@@ -177,6 +177,7 @@ export interface DashboardPayload {
     top_3_fixes: RankedFix[];
   };
   exceptions: ExceptionRow[];
+  orders: OrderRow[];
   quarantine: QuarantineItem[];
   diagnosis: {
     top_3_diagnoses: RootCauseItem[];
@@ -201,6 +202,47 @@ export interface DashboardPayload {
     tiers: string[];
     exception_types: string[];
   };
+}
+
+export interface OrderRow {
+  order_id: string;
+  in_erp: boolean;
+  customer_name?: string | null;
+  customer_tier: string;
+  carrier_code: string;
+  carrier_name: string;
+  order_status: string;
+  promised_ts?: string | null;
+  contracted_rate_usd?: number | null;
+  order_value_usd?: number | null;
+  created_ts?: string | null;
+  tracking_count: number;
+  latest_tracking_status?: string | null;
+  latest_tracking_ts?: string | null;
+  invoice_count: number;
+  total_invoiced_usd: number;
+  exception_count: number;
+  total_impact_usd: number;
+  exception_types: string[];
+  primary_exception_id?: string | null;
+  health_status: "clean" | "flagged";
+}
+
+export interface OrderDetailPayload {
+  order_id: string;
+  customer_name?: string | null;
+  customer_tier: string;
+  carrier_code: string;
+  carrier_name: string;
+  health_status: "clean" | "flagged";
+  total_impact_usd: number;
+  exception_count: number;
+  exceptions: ExceptionRow[];
+  erp_record: Record<string, any> | null;
+  tracking_records: ExceptionDetailPayload["tracking_records"];
+  out_of_order_detected: boolean;
+  invoice_records: ExceptionDetailPayload["invoice_records"];
+  audit_history: AuditLogEntry[];
 }
 
 export interface ExceptionDetailPayload {

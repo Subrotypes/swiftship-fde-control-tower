@@ -26,6 +26,8 @@ from swiftship.pipeline import (
     bootstrap_if_empty,
     get_dashboard_payload,
     get_exception_detail,
+    get_order_detail,
+    list_orders_summary,
     reset_to_seed,
     simulate_dirty_feed,
 )
@@ -133,6 +135,34 @@ async def exception_detail(exception_id: str) -> dict[str, Any]:
         detail = get_exception_detail(conn, exception_id)
         if not detail:
             raise HTTPException(status_code=404, detail=f"Exception '{exception_id}' not found")
+        return detail
+    finally:
+        conn.close()
+
+
+@app.get("/api/orders")
+async def list_orders(
+    carrier: Optional[str] = Query(default=None),
+    tier: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+) -> dict[str, Any]:
+    await _ensure_state_loaded()
+    conn = get_connection()
+    try:
+        items = list_orders_summary(conn, carrier=carrier, tier=tier, search=search)
+        return {"orders": items, "count": len(items)}
+    finally:
+        conn.close()
+
+
+@app.get("/api/orders/{order_id}")
+async def order_detail(order_id: str) -> dict[str, Any]:
+    await _ensure_state_loaded()
+    conn = get_connection()
+    try:
+        detail = get_order_detail(conn, order_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
         return detail
     finally:
         conn.close()

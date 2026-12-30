@@ -73,7 +73,24 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert r_dash.status_code == 200
     dash = r_dash.json()
     assert len(dash["exceptions"]) > 0
+    assert len(dash["orders"]) >= r_health.json()["orders"]
+    assert any(o["health_status"] == "clean" and o["total_impact_usd"] == 0.0 for o in dash["orders"])
+    assert any(o["health_status"] == "flagged" and o["total_impact_usd"] > 0 for o in dash["orders"])
     assert len(dash["quarantine"]) >= 9
+
+    clean_ord_id = next(o["order_id"] for o in dash["orders"] if o["health_status"] == "clean")
+    r_ord_clean = client.get(f"/api/orders/{clean_ord_id}")
+    assert r_ord_clean.status_code == 200
+    ord_clean = r_ord_clean.json()
+    assert ord_clean["health_status"] == "clean"
+    assert ord_clean["exceptions"] == []
+    assert ord_clean["erp_record"] is not None
+
+    flagged_ord_id = next(o["order_id"] for o in dash["orders"] if o["health_status"] == "flagged")
+    r_ord_flag = client.get(f"/api/orders/{flagged_ord_id}")
+    assert r_ord_flag.status_code == 200
+    assert r_ord_flag.json()["health_status"] == "flagged"
+    assert len(r_ord_flag.json()["exceptions"]) >= 1
 
     # 2. Filters work cleanly
     r_filt = client.get("/api/dashboard", params={"carrier": "APEX_FREIGHT", "exception_type": "Billing overcharge"})

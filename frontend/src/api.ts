@@ -1,4 +1,4 @@
-import type { DashboardPayload, ExceptionDetailPayload, GroundingResult } from "./types";
+import type { DashboardPayload, ExceptionDetailPayload, GroundingResult, OrderDetailPayload } from "./types";
 
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -36,6 +36,10 @@ export async function fetchDashboard(filters?: {
 
 export async function fetchExceptionDetail(exceptionId: string): Promise<ExceptionDetailPayload> {
   return apiFetch<ExceptionDetailPayload>(`/api/exceptions/${encodeURIComponent(exceptionId)}`);
+}
+
+export async function fetchOrderDetail(orderId: string): Promise<OrderDetailPayload> {
+  return apiFetch<OrderDetailPayload>(`/api/orders/${encodeURIComponent(orderId)}`);
 }
 
 export async function postExceptionAction(

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,9 +9,10 @@ import {
   Receipt,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Truck,
 } from "lucide-react";
-import type { ExceptionDetailPayload } from "../types";
+import type { ExceptionDetailPayload, OrderDetailPayload } from "../types";
 import {
   EXCEPTION_BADGE_MAP,
   RESOLUTION_BADGE_MAP,
@@ -22,6 +23,7 @@ import {
 
 interface SideBySideInspectorProps {
   detail: ExceptionDetailPayload | null;
+  orderDetail?: OrderDetailPayload | null;
   loading: boolean;
   onAction: (
     exceptionId: string,
@@ -41,9 +43,19 @@ const RECOMMENDED_ACTION_MAP: Record<string, string> = {
     "Recommended: Freeze payment settlement until the order ID or ERP cancellation status is confirmed with Finance/Warehouse.",
 };
 
-export function SideBySideInspector({ detail, loading, onAction }: SideBySideInspectorProps) {
+export function SideBySideInspector({
+  detail,
+  orderDetail = null,
+  loading,
+  onAction,
+}: SideBySideInspectorProps) {
   const [note, setNote] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [selectedOrderExcId, setSelectedOrderExcId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedOrderExcId(orderDetail?.exceptions?.[0]?.exception_id ?? null);
+  }, [orderDetail?.order_id, orderDetail?.exceptions?.length]);
 
   if (loading) {
     return (
@@ -56,45 +68,62 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
     );
   }
 
-  if (!detail) {
+  const activeOrderExc =
+    orderDetail && orderDetail.exceptions.length > 0
+      ? orderDetail.exceptions.find((e) => e.exception_id === selectedOrderExcId) ??
+        orderDetail.exceptions[0]
+      : null;
+
+  const isOrderMode = orderDetail !== null;
+  const activeException = isOrderMode ? activeOrderExc : detail?.exception ?? null;
+  const erp = isOrderMode ? orderDetail.erp_record : detail?.erp_record ?? null;
+  const tracking = isOrderMode ? orderDetail.tracking_records : detail?.tracking_records ?? [];
+  const invoices = isOrderMode ? orderDetail.invoice_records : detail?.invoice_records ?? [];
+  const out_of_order_detected = isOrderMode
+    ? orderDetail.out_of_order_detected
+    : detail?.out_of_order_detected ?? false;
+  const audit_history = isOrderMode ? orderDetail.audit_history : detail?.audit_history ?? [];
+
+  if (!isOrderMode && !detail) {
     return (
       <div className="flex h-full min-h-[520px] flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
           <Database className="h-5 w-5" />
         </div>
-        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">Select an issue from the list</h3>
+        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">Select an item from the list</h3>
         <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-[#64748B]">
-          Compare the original ERP order, carrier tracking scans, and billing invoice side by side to take action in one click.
+          Compare the original ERP order, carrier tracking scans, and billing invoice side by side.
         </p>
       </div>
     );
   }
 
-  const {
-    exception: exc,
-    erp_record: erp,
-    tracking_records: tracking,
-    invoice_records: invoices,
-    out_of_order_detected,
-    audit_history,
-  } = detail;
+  const orderId = isOrderMode ? orderDetail.order_id : activeException!.order_id;
+  const customerName = isOrderMode ? orderDetail.customer_name : activeException!.customer_name;
+  const customerTier = isOrderMode ? orderDetail.customer_tier : activeException!.customer_tier;
+  const carrierName = isOrderMode ? orderDetail.carrier_name : activeException!.carrier_name;
+  const isCleanOrder = isOrderMode && orderDetail.exceptions.length === 0;
 
-  const resMeta = RESOLUTION_BADGE_MAP[exc.resolution_status] ?? RESOLUTION_BADGE_MAP.open;
-  const recommendedHint =
-    RECOMMENDED_ACTION_MAP[exc.exception_type] ||
-    "Recommended: Review all three systems below and log your decision.";
+  const resMeta = activeException
+    ? RESOLUTION_BADGE_MAP[activeException.resolution_status] ?? RESOLUTION_BADGE_MAP.open
+    : null;
+  const recommendedHint = activeException
+    ? RECOMMENDED_ACTION_MAP[activeException.exception_type] ||
+      "Recommended: Review all three systems below and log your decision."
+    : null;
 
   const promisedMs = erp?.promised_ts ? new Date(erp.promised_ts).getTime() : NaN;
-  const isSlaBreach = exc.exception_type === "SLA breach";
-  const isOvercharge = exc.exception_type === "Billing overcharge";
-  const isStalled = exc.exception_type === "Stalled shipment";
-  const isOrphanOrConflict = exc.exception_type === "Orphan or conflict";
+  const isSlaBreach = activeException?.exception_type === "SLA breach";
+  const isOvercharge = activeException?.exception_type === "Billing overcharge";
+  const isStalled = activeException?.exception_type === "Stalled shipment";
+  const isOrphanOrConflict = activeException?.exception_type === "Orphan or conflict";
   const isCancelledOrder = erp?.order_status === "Cancelled";
 
   const triggerAction = async (act: "Approve Dispute" | "Mark Resolved" | "Escalate" | "Reopen") => {
+    if (!activeException) return;
     setBusyAction(act);
     try {
-      await onAction(exc.exception_id, act, note);
+      await onAction(activeException.exception_id, act, note);
       setNote("");
     } finally {
       setBusyAction(null);
@@ -108,108 +137,174 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              {exc.customer_name && (
-                <span className="text-[15px] font-bold text-[#0F172A]">{exc.customer_name}</span>
-              )}
+              <span className="text-[15px] font-bold text-[#0F172A]">
+                {customerName || "Unmatched ERP"}
+              </span>
               <span className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 font-mono text-[12px] font-semibold text-[#0F172A] tabular-nums">
-                {exc.order_id}
+                {orderId}
               </span>
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
-                  EXCEPTION_BADGE_MAP[exc.exception_type] || "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                }`}
-              >
-                {exc.exception_type}
-              </span>
+              {isCleanOrder ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-semibold text-[#059669]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Verified Clean
+                </span>
+              ) : (
+                activeException && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
+                      EXCEPTION_BADGE_MAP[activeException.exception_type] ||
+                      "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                    }`}
+                  >
+                    {activeException.exception_type}
+                  </span>
+                )
+              )}
               <span
                 className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${
-                  TIER_BADGE_MAP[exc.customer_tier] || TIER_BADGE_MAP.Unknown
+                  TIER_BADGE_MAP[customerTier] || TIER_BADGE_MAP.Unknown
                 }`}
               >
-                {exc.tier_flag}
+                {activeException?.tier_flag || customerTier}
               </span>
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${resMeta.cls}`}
-              >
-                {resMeta.label}
-              </span>
+              {resMeta && (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${resMeta.cls}`}
+                >
+                  {resMeta.label}
+                </span>
+              )}
             </div>
 
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#0F172A]">{exc.summary}</p>
+            {/* Multi-Exception Switcher when inspecting an Order with multiple exceptions */}
+            {isOrderMode && orderDetail.exceptions.length > 1 && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wide">
+                  {orderDetail.exceptions.length} linked issues:
+                </span>
+                {orderDetail.exceptions.map((linked) => {
+                  const isCurrent = linked.exception_id === activeException?.exception_id;
+                  return (
+                    <button
+                      key={linked.exception_id}
+                      type="button"
+                      onClick={() => setSelectedOrderExcId(linked.exception_id)}
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-all duration-150 tabular-nums ${
+                        isCurrent
+                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                          : "border-[#CBD5E1] bg-white text-[#0F172A] hover:border-[#4F46E5]"
+                      }`}
+                    >
+                      {linked.exception_type} · {formatUsd(linked.impact_usd)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF]/70 px-3 py-2 text-[12px] text-[#312E81]">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#4F46E5]" />
-              <span>{recommendedHint}</span>
-            </div>
+            {isCleanOrder ? (
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-[12px] text-[#065F46]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                <span>
+                  All 3 systems match cleanly: ERP order promise, chronological tracking delivery, and carrier billing within contracted tolerance (max $5.00 or 2%). No remediation required.
+                </span>
+              </div>
+            ) : (
+              activeException && (
+                <>
+                  <p className="mt-2.5 text-[13px] leading-relaxed text-[#0F172A]">
+                    {activeException.summary}
+                  </p>
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF]/70 px-3 py-2 text-[12px] text-[#312E81]">
+                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#4F46E5]" />
+                    <span>{recommendedHint}</span>
+                  </div>
+                </>
+              )
+            )}
           </div>
 
-          <div className="shrink-0 rounded-xl border border-[#FECDD3] bg-white px-4 py-3 text-right">
+          <div
+            className={`shrink-0 rounded-xl border bg-white px-4 py-3 text-right ${
+              isCleanOrder ? "border-[#A7F3D0]" : "border-[#FECDD3]"
+            }`}
+          >
             <div className="text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
-              Dollar Exposure
+              {isOrderMode && !isCleanOrder && orderDetail.exceptions.length > 1
+                ? "Order Total Risk"
+                : "Dollar Exposure"}
             </div>
-            <div className="mt-0.5 font-mono text-[22px] font-bold text-[#E11D48] tabular-nums">
-              {formatUsd(exc.impact_usd)}
+            <div
+              className={`mt-0.5 font-mono text-[22px] font-bold tabular-nums ${
+                isCleanOrder ? "text-[#059669]" : "text-[#E11D48]"
+              }`}
+            >
+              {isCleanOrder
+                ? "$0.00"
+                : formatUsd(isOrderMode ? orderDetail.total_impact_usd : activeException?.impact_usd)}
             </div>
-            <div className="mt-0.5 text-[12px] font-medium text-[#64748B]">{exc.carrier_name}</div>
+            <div className="mt-0.5 text-[12px] font-medium text-[#64748B]">{carrierName}</div>
           </div>
         </div>
 
-        {/* Ops Workflow Action Bar saved to Audit Log */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3.5">
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Add optional note for your team (saved to Audit Log)…"
-            className="min-w-[220px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
-          />
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => triggerAction("Approve Dispute")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#047857] disabled:opacity-50"
-          >
-            {busyAction === "Approve Dispute" ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            )}
-            Approve Dispute
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => triggerAction("Mark Resolved")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#1E293B] disabled:opacity-50"
-          >
-            {busyAction === "Mark Resolved" && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-            Mark Resolved
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => triggerAction("Escalate")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-[13px] font-semibold text-[#D97706] transition-all duration-150 hover:bg-[#FEF3C7] disabled:opacity-50"
-          >
-            {busyAction === "Escalate" ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Flag className="h-3.5 w-3.5" />
-            )}
-            Escalate
-          </button>
-          {exc.resolution_status !== "open" && (
+        {/* Ops Workflow Action Bar saved to Audit Log (shown when exception exists) */}
+        {activeException && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3.5">
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Add optional note for your team (saved to Audit Log)…"
+              className="min-w-[220px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] transition-all duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/15 focus:outline-none"
+            />
             <button
               type="button"
               disabled={busyAction !== null}
-              onClick={() => triggerAction("Reopen")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-all duration-150 hover:bg-[#F8FAFC] disabled:opacity-50"
+              onClick={() => triggerAction("Approve Dispute")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#047857] disabled:opacity-50"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reopen
+              {busyAction === "Approve Dispute" ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              )}
+              Approve Dispute
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => triggerAction("Mark Resolved")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#1E293B] disabled:opacity-50"
+            >
+              {busyAction === "Mark Resolved" && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
+              Mark Resolved
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => triggerAction("Escalate")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-[13px] font-semibold text-[#D97706] transition-all duration-150 hover:bg-[#FEF3C7] disabled:opacity-50"
+            >
+              {busyAction === "Escalate" ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Flag className="h-3.5 w-3.5" />
+              )}
+              Escalate
+            </button>
+            {activeException.resolution_status !== "open" && (
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => triggerAction("Reopen")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-all duration-150 hover:bg-[#F8FAFC] disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reopen
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 3-Column Side-by-Side System Comparison */}
@@ -221,7 +316,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
               <Database className="h-4 w-4 text-[#4F46E5]" />
               1. Original Order (ERP)
             </span>
-            <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
+            <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
               Promise
             </span>
           </div>
@@ -281,13 +376,19 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                 className={`rounded-xl border p-3 ${
                   isSlaBreach || isStalled
                     ? "border-[#FECDD3] bg-[#FFF1F2]"
+                    : isCleanOrder
+                    ? "border-[#A7F3D0] bg-[#ECFDF5]/50"
                     : "border-[#E2E8F0] bg-[#F8FAFC]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`text-[11px] font-semibold tracking-wide uppercase ${
-                      isSlaBreach || isStalled ? "text-[#E11D48]" : "text-[#64748B]"
+                      isSlaBreach || isStalled
+                        ? "text-[#E11D48]"
+                        : isCleanOrder
+                        ? "text-[#059669]"
+                        : "text-[#64748B]"
                     }`}
                   >
                     Promised Delivery
@@ -295,6 +396,11 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                   {(isSlaBreach || isStalled) && (
                     <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                       {isSlaBreach ? "Missed Deadline" : "SLA At Risk"}
+                    </span>
+                  )}
+                  {isCleanOrder && (
+                    <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                      Promise Met
                     </span>
                   )}
                 </div>
@@ -322,7 +428,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                 No Matching ERP Order
               </div>
               <p className="mt-1.5 text-[12px] leading-relaxed">
-                Order <span className="font-mono font-bold text-[#0F172A]">{exc.order_id}</span> is missing from ERP exports. Held safely for verification instead of being dropped.
+                Order <span className="font-mono font-bold text-[#0F172A]">{orderId}</span> is missing from ERP exports. Held safely for verification instead of being dropped.
               </p>
             </div>
           )}
@@ -359,6 +465,11 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                   !Number.isNaN(promisedMs) &&
                   !Number.isNaN(evtMs) &&
                   evtMs > promisedMs;
+                const isOnTimeDelivery =
+                  evt.status === "Delivered" &&
+                  !Number.isNaN(promisedMs) &&
+                  !Number.isNaN(evtMs) &&
+                  evtMs <= promisedMs;
                 const isDelayScan = evt.status === "Delayed";
                 const isStalledLastScan = isStalled && isLast && evt.status !== "Delivered";
                 const isActiveAfterCancel = isOrphanOrConflict && isCancelledOrder && isLast;
@@ -366,18 +477,21 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                 const isHighlighted =
                   isLateDelivery || isDelayScan || isStalledLastScan || isActiveAfterCancel;
 
-                const dotColor = isLateDelivery || isDelayScan || isActiveAfterCancel
-                  ? "bg-[#E11D48]"
-                  : isStalledLastScan
-                  ? "bg-[#2563EB]"
-                  : evt.status === "Delivered"
-                  ? "bg-[#059669]"
-                  : "bg-[#64748B]";
+                const dotColor =
+                  isLateDelivery || isDelayScan || isActiveAfterCancel
+                    ? "bg-[#E11D48]"
+                    : isStalledLastScan
+                    ? "bg-[#2563EB]"
+                    : evt.status === "Delivered"
+                    ? "bg-[#059669]"
+                    : "bg-[#64748B]";
 
                 const highlightCardClass = isStalledLastScan
                   ? "rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5"
                   : isHighlighted
                   ? "rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-2.5"
+                  : isCleanOrder && isOnTimeDelivery
+                  ? "rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/60 p-2.5"
                   : "";
 
                 return (
@@ -393,6 +507,11 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                           {isLateDelivery && (
                             <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                               Late vs Promise
+                            </span>
+                          )}
+                          {isCleanOrder && isOnTimeDelivery && (
+                            <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              On Time
                             </span>
                           )}
                           {isDelayScan && (
@@ -421,6 +540,8 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                             ? isStalledLastScan
                               ? "font-semibold text-[#2563EB]"
                               : "font-semibold text-[#E11D48]"
+                            : isCleanOrder && isOnTimeDelivery
+                            ? "font-semibold text-[#059669]"
                             : "text-[#0F172A]"
                         }`}
                         title={evt.event_ts}
@@ -452,7 +573,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
 
           {invoices.length === 0 ? (
             <div className="mt-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
-              No carrier invoice linked to <span className="font-mono text-[#0F172A]">{exc.order_id}</span> yet.
+              No carrier invoice linked to <span className="font-mono text-[#0F172A]">{orderId}</span> yet.
             </div>
           ) : (
             <div className="mt-3.5 space-y-2.5">
@@ -483,11 +604,14 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                   }
                 }
 
-                const cardSurface = isDuplicate || isCancelled || isOrphanBill
-                  ? "border-[#FECDD3] bg-[#FFF1F2]/75"
-                  : exceedsTol
-                  ? "border-[#FDE68A] bg-[#FFFBEB]/80"
-                  : "border-[#E2E8F0] bg-[#F8FAFC]";
+                const cardSurface =
+                  isDuplicate || isCancelled || isOrphanBill
+                    ? "border-[#FECDD3] bg-[#FFF1F2]/75"
+                    : exceedsTol
+                    ? "border-[#FDE68A] bg-[#FFFBEB]/80"
+                    : isCleanOrder
+                    ? "border-[#A7F3D0] bg-[#ECFDF5]/40"
+                    : "border-[#E2E8F0] bg-[#F8FAFC]";
 
                 return (
                   <div key={inv.invoice_id} className={`rounded-xl border p-3.5 text-[13px] ${cardSurface}`}>
@@ -567,7 +691,7 @@ export function SideBySideInspector({ detail, loading, onAction }: SideBySideIns
                     )}
 
                     {inv.refund_claim_usd > 0 && (
-                      <div className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#4F46E5] font-mono tabular-nums">
+                      <div className="mt-2 flex items-center gap-1.5 font-mono text-[12px] font-semibold text-[#4F46E5] tabular-nums">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         Customer refund claim: {formatUsd(inv.refund_claim_usd)}
                       </div>
