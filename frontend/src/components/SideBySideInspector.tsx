@@ -137,9 +137,9 @@ export function SideBySideInspector({
   };
 
   return (
-    <div className="overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-white">
+    <div className="rounded-[10px] border border-[#E2E8F0] bg-white">
       {/* Sticky Top Action Bar */}
-      <div className="sticky top-14 z-10 border-b border-[#E2E8F0] bg-white px-5 py-3.5">
+      <div className="sticky top-14 z-10 rounded-t-[10px] border-b border-[#E2E8F0] bg-white px-5 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2 className="text-[15px] font-semibold text-[#0F172A]">
@@ -263,7 +263,7 @@ export function SideBySideInspector({
       </div>
 
       {/* Inspector Body */}
-      <div className="flex flex-col gap-5 bg-[#F8FAFC]/50 p-5">
+      <div className="flex flex-col gap-5 rounded-b-[10px] bg-[#F8FAFC]/50 p-5">
         {/* Multi-Issue Order Pills & Finding Summary */}
         <div className="flex flex-col gap-2.5">
           {isOrderMode && orderDetail.exceptions.length > 1 && (

@@ -912,7 +912,7 @@ export default function App() {
                               key={exc.exception_id}
                               type="button"
                               onClick={() => setSelectedExceptionId(exc.exception_id)}
-                              className={`flex w-full flex-col gap-1.5 rounded-[8px] border p-3 text-left transition-colors duration-150 ${
+                              className={`flex w-full flex-col gap-1.5 rounded-[8px] border p-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                                 isSelected
                                   ? "border-[#4F46E5] bg-[#EEF2FF]/60"
                                   : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
@@ -972,7 +972,7 @@ export default function App() {
                             key={ord.order_id}
                             type="button"
                             onClick={() => setSelectedOrderId(ord.order_id)}
-                            className={`flex w-full flex-col gap-1.5 rounded-[8px] border p-3 text-left transition-colors duration-150 ${
+                            className={`flex w-full flex-col gap-1.5 rounded-[8px] border p-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                               isSelected
                                 ? "border-[#4F46E5] bg-[#EEF2FF]/60"
                                 : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
