@@ -224,3 +224,39 @@ def test_clean_summary_text_formatting_and_funnel_replay_rerun(tmp_path):
         assert_funnel_invariants(rerun_res["summary"])
     finally:
         conn.close()
+
+
+def test_seed_rerun_dirty1_dirty2_tracking_sum_and_audit_dups(tmp_path):
+    from swiftship.db import get_connection
+    from swiftship.pipeline import compute_cumulative_funnel, rerun_seed, reset_to_seed, simulate_dirty_feed
+
+    db_path = tmp_path / "sequence_check.db"
+    reset_to_seed(db_path)
+    conn = get_connection(db_path)
+    try:
+        rr = rerun_seed(conn)
+        expected_rerun_dups = (
+            rr["ingest_stats"]["erp"]["duplicates"]
+            + rr["ingest_stats"]["tracking"]["duplicates"]
+            + rr["ingest_stats"]["billing"]["duplicates"]
+        )
+        assert rr["duplicates_skipped"]["total"] == expected_rerun_dups
+        audit_row = conn.execute(
+            "SELECT note FROM audit_log WHERE action = 'IDEMPOTENCY_CHECK' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        assert audit_row is not None
+        assert f"({expected_rerun_dups} duplicates safely skipped)" in audit_row["note"]
+
+        simulate_dirty_feed(conn)
+        simulate_dirty_feed(conn)
+
+        cf = compute_cumulative_funnel(conn)
+        runs = conn.execute("SELECT tracking_total, tracking_duplicates FROM ingestion_runs").fetchall()
+        assert cf["tracking"]["raw_received"] == sum(int(r["tracking_total"]) for r in runs)
+        assert cf["tracking"]["duplicates"] == sum(int(r["tracking_duplicates"]) for r in runs)
+        assert (
+            cf["tracking"]["loaded"] + cf["tracking"]["duplicates"] + cf["tracking"]["active_quarantine"]
+            == cf["tracking"]["raw_received"]
+        )
+    finally:
+        conn.close()

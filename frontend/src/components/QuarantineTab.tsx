@@ -154,8 +154,8 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
           <table className="w-full text-left text-[13px]">
             <thead>
               <tr className="border-b border-[#E2E8F0] text-[11px] font-semibold tracking-wider whitespace-nowrap text-[#64748B] uppercase">
-                <th className="min-w-[145px] py-2.5 pr-3">ID &amp; Source</th>
-                <th className="min-w-[155px] px-3 py-2.5">Record</th>
+                <th className="min-w-[165px] py-2.5 pr-3 whitespace-nowrap">ID &amp; Source</th>
+                <th className="min-w-[165px] px-3 py-2.5 whitespace-nowrap">Record</th>
                 <th className="px-3 py-2.5">Quarantine Reason</th>
                 <th className="px-3 py-2.5">Key Fields</th>
                 <th className="px-3 py-2.5">Status</th>
@@ -167,7 +167,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                 const summaryFields = summarizePayload(item.raw_payload);
                 return (
                   <tr key={item.quarantine_id} className="transition-colors duration-150 hover:bg-[#F8FAFC]">
-                    <td className="min-w-[145px] py-3.5 pr-3 align-top whitespace-nowrap">
+                    <td className="min-w-[165px] py-3.5 pr-3 align-top whitespace-nowrap">
                       <div className="font-mono text-[12px] font-semibold whitespace-nowrap text-[#0F172A] tabular-nums">
                         {item.quarantine_id}
                       </div>
@@ -175,7 +175,7 @@ export function QuarantineTab({ items, onReplay }: QuarantineTabProps) {
                         {item.source_system}
                       </span>
                     </td>
-                    <td className="min-w-[155px] px-3 py-3.5 align-top font-mono text-[13px] font-semibold whitespace-nowrap text-[#0F172A] tabular-nums">
+                    <td className="min-w-[165px] px-3 py-3.5 align-top font-mono text-[13px] font-semibold whitespace-nowrap text-[#0F172A] tabular-nums">
                       {item.record_key}
                     </td>
                     <td className="px-3 py-3.5 align-top">

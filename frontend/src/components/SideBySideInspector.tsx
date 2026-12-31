@@ -368,8 +368,8 @@ export function SideBySideInspector({
                   {orderId}
                 </span>
               </div>
-              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#475569]">
-                Promise
+              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap text-[#475569]">
+                ERP
               </span>
             </header>
 

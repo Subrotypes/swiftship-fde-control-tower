@@ -150,8 +150,8 @@ export function KpiStrip({
             <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-[#059669]" />
           )}
         </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-          <span className="font-mono text-[26px] leading-[32px] font-bold tracking-tight whitespace-nowrap text-[#0F172A] tabular-nums xl:text-[28px] xl:leading-[34px]">
+        <div className="flex items-baseline justify-between gap-1.5">
+          <span className="font-mono text-[24px] leading-[30px] font-bold tracking-tight whitespace-nowrap text-[#0F172A] tabular-nums xl:text-[28px] xl:leading-[34px]">
             {kpis.quarantined_records_count}
           </span>
           <span className="shrink-0 text-[11px] font-semibold whitespace-nowrap text-[#4F46E5] group-hover:underline xl:text-[12px]">

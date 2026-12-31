@@ -562,6 +562,113 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
     return compute_financial_summary(conn)
 
 
+def compute_cumulative_funnel(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Compute canonical cumulative funnel across all ingestion_runs and live SQLite tables."""
+    total_orders_row = conn.execute(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN order_status='Active' THEN 1 ELSE 0 END) AS active_cnt FROM orders"
+    ).fetchone()
+    total_orders = int(total_orders_row["total"] or 0)
+    active_orders = int(total_orders_row["active_cnt"] or 0)
+    orphan_orders_count = len(get_orphan_order_ids(conn))
+
+    run_agg = conn.execute(
+        """
+        SELECT COUNT(*) AS run_count,
+               SUM(CASE WHEN batch_label = 'seed_idempotency_rerun' THEN 1 ELSE 0 END) AS rerun_count,
+               COALESCE(SUM(erp_total), 0) AS erp_total,
+               COALESCE(SUM(erp_inserted), 0) AS erp_inserted,
+               COALESCE(SUM(erp_duplicates), 0) AS erp_duplicates,
+               COALESCE(SUM(erp_quarantined), 0) AS erp_quarantined,
+               COALESCE(SUM(tracking_total), 0) AS tracking_total,
+               COALESCE(SUM(tracking_inserted), 0) AS tracking_inserted,
+               COALESCE(SUM(tracking_duplicates), 0) AS tracking_duplicates,
+               COALESCE(SUM(tracking_quarantined), 0) AS tracking_quarantined,
+               COALESCE(SUM(billing_total), 0) AS billing_total,
+               COALESCE(SUM(billing_inserted), 0) AS billing_inserted,
+               COALESCE(SUM(billing_duplicates), 0) AS billing_duplicates,
+               COALESCE(SUM(billing_quarantined), 0) AS billing_quarantined
+        FROM ingestion_runs
+        """
+    ).fetchone()
+    replay_dup_agg = conn.execute(
+        """
+        SELECT
+          SUM(CASE WHEN note LIKE 'Fixed & replayed ERP record (duplicate)%' THEN 1 ELSE 0 END) AS erp_replay_dups,
+          SUM(CASE WHEN note LIKE 'Fixed & replayed TRACKING record (duplicate)%' THEN 1 ELSE 0 END) AS trk_replay_dups,
+          SUM(CASE WHEN note LIKE 'Fixed & replayed BILLING record (duplicate)%' THEN 1 ELSE 0 END) AS bill_replay_dups
+        FROM audit_log
+        WHERE action = 'QUARANTINE_REPLAYED'
+        """
+    ).fetchone()
+    q_agg = conn.execute(
+        """
+        SELECT SUM(CASE WHEN source_system='erp' AND status='pending' THEN 1 ELSE 0 END) AS erp_pending,
+               SUM(CASE WHEN source_system='erp' AND status='replayed' THEN 1 ELSE 0 END) AS erp_replayed,
+               SUM(CASE WHEN source_system='tracking' AND status='pending' THEN 1 ELSE 0 END) AS tracking_pending,
+               SUM(CASE WHEN source_system='tracking' AND status='replayed' THEN 1 ELSE 0 END) AS tracking_replayed,
+               SUM(CASE WHEN source_system='billing' AND status='pending' THEN 1 ELSE 0 END) AS billing_pending,
+               SUM(CASE WHEN source_system='billing' AND status='replayed' THEN 1 ELSE 0 END) AS billing_replayed
+        FROM quarantine
+        """
+    ).fetchone()
+    trk_loaded_cnt = int(conn.execute("SELECT COUNT(*) FROM tracking_events").fetchone()[0] or 0)
+    inv_loaded_cnt = int(conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0] or 0)
+    cancelled_orders = max(0, total_orders - active_orders)
+
+    erp_raw_received = int(run_agg["erp_total"] or 0)
+    erp_dups = int(run_agg["erp_duplicates"] or 0) + int(replay_dup_agg["erp_replay_dups"] or 0)
+    erp_pending_q = int(q_agg["erp_pending"] or 0)
+    erp_replayed_q = int(q_agg["erp_replayed"] or 0)
+
+    trk_raw_received = int(run_agg["tracking_total"] or 0)
+    trk_dups = int(run_agg["tracking_duplicates"] or 0) + int(replay_dup_agg["trk_replay_dups"] or 0)
+    trk_pending_q = int(q_agg["tracking_pending"] or 0)
+    trk_replayed_q = int(q_agg["tracking_replayed"] or 0)
+
+    bill_raw_received = int(run_agg["billing_total"] or 0)
+    bill_dups = int(run_agg["billing_duplicates"] or 0) + int(replay_dup_agg["bill_replay_dups"] or 0)
+    bill_pending_q = int(q_agg["billing_pending"] or 0)
+    bill_replayed_q = int(q_agg["billing_replayed"] or 0)
+
+    return {
+        "run_count": int(run_agg["run_count"] or 0),
+        "idempotency_rerun_count": int(run_agg["rerun_count"] or 0),
+        "erp": {
+            "raw_received": erp_raw_received,
+            "loaded": total_orders,
+            "active": active_orders,
+            "cancelled": cancelled_orders,
+            "duplicates": erp_dups,
+            "active_quarantine": erp_pending_q,
+            "replayed": erp_replayed_q,
+            "_inserted_runs": int(run_agg["erp_inserted"] or 0),
+            "_quarantined_runs": int(run_agg["erp_quarantined"] or 0),
+        },
+        "tracking": {
+            "raw_received": trk_raw_received,
+            "loaded": trk_loaded_cnt,
+            "duplicates": trk_dups,
+            "active_quarantine": trk_pending_q,
+            "replayed": trk_replayed_q,
+            "_inserted_runs": int(run_agg["tracking_inserted"] or 0),
+            "_quarantined_runs": int(run_agg["tracking_quarantined"] or 0),
+        },
+        "billing": {
+            "raw_received": bill_raw_received,
+            "loaded": inv_loaded_cnt,
+            "duplicates": bill_dups,
+            "active_quarantine": bill_pending_q,
+            "replayed": bill_replayed_q,
+            "_inserted_runs": int(run_agg["billing_inserted"] or 0),
+            "_quarantined_runs": int(run_agg["billing_quarantined"] or 0),
+        },
+        "orders_orphan": orphan_orders_count,
+        "orders_reconciled": total_orders + orphan_orders_count,
+        "total_quarantine_pending": erp_pending_q + trk_pending_q + bill_pending_q,
+        "total_quarantine_replayed": erp_replayed_q + trk_replayed_q + bill_replayed_q,
+    }
+
+
 def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     """Calculate exact KPIs, SQL breakdowns, and ranked Top 3 Fixes from SQLite."""
     as_of_dt = _effective_as_of(conn)
@@ -771,129 +878,49 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
         fix["rank"] = idx
         top_3_fixes.append(fix)
 
-    run_agg = conn.execute(
-        """
-        SELECT COUNT(*) AS run_count,
-               SUM(CASE WHEN batch_label = 'seed_idempotency_rerun' THEN 1 ELSE 0 END) AS rerun_count,
-               COALESCE(SUM(erp_total), 0) AS erp_total,
-               COALESCE(SUM(erp_inserted), 0) AS erp_inserted,
-               COALESCE(SUM(erp_duplicates), 0) AS erp_duplicates,
-               COALESCE(SUM(erp_quarantined), 0) AS erp_quarantined,
-               COALESCE(SUM(tracking_total), 0) AS tracking_total,
-               COALESCE(SUM(tracking_inserted), 0) AS tracking_inserted,
-               COALESCE(SUM(tracking_duplicates), 0) AS tracking_duplicates,
-               COALESCE(SUM(tracking_quarantined), 0) AS tracking_quarantined,
-               COALESCE(SUM(billing_total), 0) AS billing_total,
-               COALESCE(SUM(billing_inserted), 0) AS billing_inserted,
-               COALESCE(SUM(billing_duplicates), 0) AS billing_duplicates,
-               COALESCE(SUM(billing_quarantined), 0) AS billing_quarantined
-        FROM ingestion_runs
-        """
-    ).fetchone()
-    replay_dup_agg = conn.execute(
-        """
-        SELECT
-          SUM(CASE WHEN note LIKE 'Fixed & replayed ERP record (duplicate)%' THEN 1 ELSE 0 END) AS erp_replay_dups,
-          SUM(CASE WHEN note LIKE 'Fixed & replayed TRACKING record (duplicate)%' THEN 1 ELSE 0 END) AS trk_replay_dups,
-          SUM(CASE WHEN note LIKE 'Fixed & replayed BILLING record (duplicate)%' THEN 1 ELSE 0 END) AS bill_replay_dups
-        FROM audit_log
-        WHERE action = 'QUARANTINE_REPLAYED'
-        """
-    ).fetchone()
-    q_agg = conn.execute(
-        """
-        SELECT SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending_total,
-               SUM(CASE WHEN status='replayed' THEN 1 ELSE 0 END) AS replayed_total,
-               SUM(CASE WHEN source_system='erp' AND status='pending' THEN 1 ELSE 0 END) AS erp_pending,
-               SUM(CASE WHEN source_system='erp' AND status='replayed' THEN 1 ELSE 0 END) AS erp_replayed,
-               SUM(CASE WHEN source_system='tracking' AND status='pending' THEN 1 ELSE 0 END) AS tracking_pending,
-               SUM(CASE WHEN source_system='tracking' AND status='replayed' THEN 1 ELSE 0 END) AS tracking_replayed,
-               SUM(CASE WHEN source_system='billing' AND status='pending' THEN 1 ELSE 0 END) AS billing_pending,
-               SUM(CASE WHEN source_system='billing' AND status='replayed' THEN 1 ELSE 0 END) AS billing_replayed
-        FROM quarantine
-        """
-    ).fetchone()
-    trk_loaded_cnt = int(conn.execute("SELECT COUNT(*) FROM tracking_events").fetchone()[0] or 0)
-    inv_loaded_cnt = int(conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0] or 0)
-    cancelled_orders = max(0, total_orders - active_orders)
-
-    erp_raw_received = int(run_agg["erp_total"] or 0)
-    erp_dups = int(run_agg["erp_duplicates"] or 0) + int(replay_dup_agg["erp_replay_dups"] or 0)
-    erp_pending_q = int(q_agg["erp_pending"] or 0)
-    erp_replayed_q = int(q_agg["erp_replayed"] or 0)
-
-    trk_raw_received = int(run_agg["tracking_total"] or 0)
-    trk_dups = int(run_agg["tracking_duplicates"] or 0) + int(replay_dup_agg["trk_replay_dups"] or 0)
-    trk_pending_q = int(q_agg["tracking_pending"] or 0)
-    trk_replayed_q = int(q_agg["tracking_replayed"] or 0)
-
-    bill_raw_received = int(run_agg["billing_total"] or 0)
-    bill_dups = int(run_agg["billing_duplicates"] or 0) + int(replay_dup_agg["bill_replay_dups"] or 0)
-    bill_pending_q = int(q_agg["billing_pending"] or 0)
-    bill_replayed_q = int(q_agg["billing_replayed"] or 0)
-
+    cf_full = compute_cumulative_funnel(conn)
     cumulative_funnel = {
-        "run_count": int(run_agg["run_count"] or 0),
-        "idempotency_rerun_count": int(run_agg["rerun_count"] or 0),
-        "erp": {
-            "raw_received": erp_raw_received,
-            "loaded": total_orders,
-            "active": active_orders,
-            "cancelled": cancelled_orders,
-            "duplicates": erp_dups,
-            "active_quarantine": erp_pending_q,
-            "replayed": erp_replayed_q,
-        },
-        "tracking": {
-            "raw_received": trk_raw_received,
-            "loaded": trk_loaded_cnt,
-            "duplicates": trk_dups,
-            "active_quarantine": trk_pending_q,
-            "replayed": trk_replayed_q,
-        },
-        "billing": {
-            "raw_received": bill_raw_received,
-            "loaded": inv_loaded_cnt,
-            "duplicates": bill_dups,
-            "active_quarantine": bill_pending_q,
-            "replayed": bill_replayed_q,
-        },
-        "orders_orphan": orphan_orders_count,
-        "orders_reconciled": total_orders + orphan_orders_count,
-        "total_quarantine_pending": erp_pending_q + trk_pending_q + bill_pending_q,
-        "total_quarantine_replayed": erp_replayed_q + trk_replayed_q + bill_replayed_q,
+        "run_count": cf_full["run_count"],
+        "idempotency_rerun_count": cf_full["idempotency_rerun_count"],
+        "erp": {k: v for k, v in cf_full["erp"].items() if not k.startswith("_")},
+        "tracking": {k: v for k, v in cf_full["tracking"].items() if not k.startswith("_")},
+        "billing": {k: v for k, v in cf_full["billing"].items() if not k.startswith("_")},
+        "orders_orphan": cf_full["orders_orphan"],
+        "orders_reconciled": cf_full["orders_reconciled"],
+        "total_quarantine_pending": cf_full["total_quarantine_pending"],
+        "total_quarantine_replayed": cf_full["total_quarantine_replayed"],
     }
 
     funnel = {
         "run_count": cumulative_funnel["run_count"],
-        "erp_raw_total": erp_raw_received,
-        "erp_inserted_runs": int(run_agg["erp_inserted"] or 0),
-        "erp_duplicates": erp_dups,
-        "erp_quarantined_runs": int(run_agg["erp_quarantined"] or 0),
-        "orders_valid_loaded": total_orders,
-        "orders_active": active_orders,
-        "orders_cancelled": cancelled_orders,
-        "orders_orphan": orphan_orders_count,
-        "orders_reconciled": total_orders + orphan_orders_count,
-        "tracking_raw_total": trk_raw_received,
-        "tracking_loaded": trk_loaded_cnt,
-        "tracking_duplicates": trk_dups,
-        "tracking_quarantined_runs": int(run_agg["tracking_quarantined"] or 0),
-        "billing_raw_total": bill_raw_received,
-        "billing_loaded": inv_loaded_cnt,
-        "billing_duplicates": bill_dups,
-        "billing_quarantined_runs": int(run_agg["billing_quarantined"] or 0),
+        "erp_raw_total": cf_full["erp"]["raw_received"],
+        "erp_inserted_runs": cf_full["erp"]["_inserted_runs"],
+        "erp_duplicates": cf_full["erp"]["duplicates"],
+        "erp_quarantined_runs": cf_full["erp"]["_quarantined_runs"],
+        "orders_valid_loaded": cf_full["erp"]["loaded"],
+        "orders_active": cf_full["erp"]["active"],
+        "orders_cancelled": cf_full["erp"]["cancelled"],
+        "orders_orphan": cf_full["orders_orphan"],
+        "orders_reconciled": cf_full["orders_reconciled"],
+        "tracking_raw_total": cf_full["tracking"]["raw_received"],
+        "tracking_loaded": cf_full["tracking"]["loaded"],
+        "tracking_duplicates": cf_full["tracking"]["duplicates"],
+        "tracking_quarantined_runs": cf_full["tracking"]["_quarantined_runs"],
+        "billing_raw_total": cf_full["billing"]["raw_received"],
+        "billing_loaded": cf_full["billing"]["loaded"],
+        "billing_duplicates": cf_full["billing"]["duplicates"],
+        "billing_quarantined_runs": cf_full["billing"]["_quarantined_runs"],
         "quarantine_pending": cumulative_funnel["total_quarantine_pending"],
         "quarantine_replayed": cumulative_funnel["total_quarantine_replayed"],
         "quarantine_total": (
             cumulative_funnel["total_quarantine_pending"] + cumulative_funnel["total_quarantine_replayed"]
         ),
-        "erp_pending": erp_pending_q,
-        "erp_replayed": erp_replayed_q,
-        "tracking_pending": trk_pending_q,
-        "tracking_replayed": trk_replayed_q,
-        "billing_pending": bill_pending_q,
-        "billing_replayed": bill_replayed_q,
+        "erp_pending": cf_full["erp"]["active_quarantine"],
+        "erp_replayed": cf_full["erp"]["replayed"],
+        "tracking_pending": cf_full["tracking"]["active_quarantine"],
+        "tracking_replayed": cf_full["tracking"]["replayed"],
+        "billing_pending": cf_full["billing"]["active_quarantine"],
+        "billing_replayed": cf_full["billing"]["replayed"],
     }
 
     return {

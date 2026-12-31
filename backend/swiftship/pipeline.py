@@ -12,7 +12,12 @@ from swiftship.config import CARRIER_METADATA, DEFAULT_AS_OF_DT, PIPELINE_VERSIO
 from swiftship.db import DEFAULT_DATA_DIR, get_connection, init_db, reset_db
 from swiftship.diagnose import build_diagnosis_and_emails
 from swiftship.ingest import ingest_records, load_seed_files, now_utc_iso, replay_quarantine_record
-from swiftship.reconcile import _carrier_display_name, compute_financial_summary, reconcile_all
+from swiftship.reconcile import (
+    _carrier_display_name,
+    compute_cumulative_funnel,
+    compute_financial_summary,
+    reconcile_all,
+)
 
 ACTION_TO_STATUS = {
     "Approve Dispute": "dispute_approved",
