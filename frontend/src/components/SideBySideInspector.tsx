@@ -145,7 +145,7 @@ export function SideBySideInspector({
             <h2 className="text-[15px] font-semibold text-[#0F172A]">
               {customerName}
               <span className="mx-1.5 text-[#CBD5E1]">·</span>
-              <span className="font-mono text-[13px] font-semibold text-[#0F172A] tabular-nums">
+              <span className="font-mono text-[13px] font-semibold whitespace-nowrap text-[#0F172A] tabular-nums">
                 {orderId}
               </span>
             </h2>
@@ -190,7 +190,7 @@ export function SideBySideInspector({
                   : "Exposure"}
               </div>
               <div
-                className={`font-mono text-[18px] leading-tight font-bold tabular-nums ${
+                className={`font-mono text-[18px] leading-tight font-bold whitespace-nowrap tabular-nums ${
                   isCleanOrder ? "text-[#059669]" : "text-[#E11D48]"
                 }`}
               >
@@ -305,11 +305,19 @@ export function SideBySideInspector({
                   <span className="text-[12px] font-semibold text-[#0F172A]">
                     Automated Audit Finding · {carrierName}
                   </span>
-                  <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                  <span className="font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums">
                     {activeException.exception_id}
                   </span>
                 </div>
                 <p className="text-[13px] leading-[19px] text-[#334155]">{activeException.summary}</p>
+                {Boolean(activeException.details?.valuation_rule) && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[12px] text-[#334155]">
+                    <span className="rounded bg-[#334155] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
+                      Valuation Rule
+                    </span>
+                    <span>{String(activeException.details.valuation_rule)}</span>
+                  </div>
+                )}
                 <div className="flex items-start gap-2 rounded-[6px] border border-[#E0E7FF] bg-[#EEF2FF]/70 px-3 py-2 text-[12px] text-[#312E81]">
                   <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
                   <span>{recommendedHint}</span>
@@ -320,18 +328,20 @@ export function SideBySideInspector({
         </div>
 
         {/* 3-Column Comparison Cards */}
-        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-3">
-          {/* Panel 1: Original Order (ERP) */}
-          <article className="flex h-full flex-col gap-3 rounded-[10px] border border-[#E2E8F0] bg-white p-4">
-            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
-                  <Database className="h-4 w-4 text-[#4F46E5]" />
-                  <span>1. Original Order (ERP)</span>
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
+          {/* Panel 1: ERP Order */}
+          <article className="flex h-full min-w-0 flex-col gap-3 rounded-[10px] border border-[#E2E8F0] bg-white p-3.5">
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A]">
+                  <Database className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
+                  <span>1. ERP Order</span>
                 </h3>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">{orderId}</span>
+                <span className="block truncate font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums">
+                  {orderId}
+                </span>
               </div>
-              <span className="rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#475569]">
                 Promise
               </span>
             </header>
@@ -339,7 +349,7 @@ export function SideBySideInspector({
             {erp ? (
               <dl className="flex flex-col gap-2.5 text-[13px]">
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-[#64748B]">Customer</dt>
+                  <dt className="shrink-0 text-[#64748B]">Customer</dt>
                   <dd className="text-right font-semibold text-[#0F172A]">{erp.customer_name}</dd>
                 </div>
 
@@ -353,7 +363,7 @@ export function SideBySideInspector({
                   <dt className={isCancelledOrder ? "font-semibold text-[#9F1239]" : "text-[#64748B]"}>
                     Tier &amp; Status
                   </dt>
-                  <dd className="flex items-center gap-1.5 font-medium text-[#0F172A]">
+                  <dd className="flex items-center gap-1.5 font-medium whitespace-nowrap text-[#0F172A]">
                     <span>{erp.customer_tier} ·</span>
                     <span
                       className={
@@ -368,20 +378,22 @@ export function SideBySideInspector({
                 </div>
 
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-[#64748B]">Carrier Code</dt>
-                  <dd className="font-mono text-[12px] font-medium text-[#0F172A]">{erp.carrier_code}</dd>
+                  <dt className="shrink-0 text-[#64748B]">Carrier Code</dt>
+                  <dd className="font-mono text-[12px] font-medium whitespace-nowrap text-[#0F172A]">
+                    {erp.carrier_code}
+                  </dd>
                 </div>
 
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-[#64748B]">Order Value</dt>
-                  <dd className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                  <dt className="shrink-0 text-[#64748B]">Order Value</dt>
+                  <dd className="font-mono font-semibold whitespace-nowrap text-[#0F172A] tabular-nums">
                     {formatUsd(erp.order_value_usd)}
                   </dd>
                 </div>
 
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-[#64748B]">Agreed Rate</dt>
-                  <dd className="font-mono font-bold text-[#059669] tabular-nums">
+                  <dt className="shrink-0 text-[#64748B]">Agreed Rate</dt>
+                  <dd className="font-mono font-bold whitespace-nowrap text-[#059669] tabular-nums">
                     {formatUsd(erp.contracted_rate_usd)}
                   </dd>
                 </div>
@@ -397,7 +409,7 @@ export function SideBySideInspector({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`text-[11px] font-semibold tracking-wide uppercase ${
+                      className={`text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase ${
                         isSlaBreach || isStalled
                           ? "text-[#9F1239]"
                           : isCleanOrder
@@ -408,18 +420,18 @@ export function SideBySideInspector({
                       Promised Delivery
                     </span>
                     {(isSlaBreach || isStalled) && (
-                      <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                      <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                         {isSlaBreach ? "Missed Deadline" : "SLA At Risk"}
                       </span>
                     )}
                     {isCleanOrder && (
-                      <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                      <span className="shrink-0 rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                         Promise Met
                       </span>
                     )}
                   </div>
                   <div
-                    className={`mt-1 font-mono text-[12px] font-bold tabular-nums ${
+                    className={`mt-1 font-mono text-[12px] font-bold whitespace-nowrap tabular-nums ${
                       isSlaBreach || isStalled ? "text-[#E11D48]" : "text-[#0F172A]"
                     }`}
                     title={erp.promised_ts}
@@ -427,11 +439,14 @@ export function SideBySideInspector({
                     {formatShortDate(erp.promised_ts)}
                   </div>
                   <div className="mt-1 text-[11px] text-[#64748B]">
-                    Raw ERP: <span className="font-mono">{erp.raw_promised_date}</span>
+                    Raw ERP: <span className="font-mono whitespace-nowrap">{erp.raw_promised_date}</span>
                   </div>
                 </div>
 
-                <div className="font-mono text-[11px] text-[#64748B] tabular-nums" title={erp.created_ts}>
+                <div
+                  className="font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums"
+                  title={erp.created_ts}
+                >
                   Created: {formatShortDate(erp.created_ts)}
                 </div>
               </dl>
@@ -450,29 +465,29 @@ export function SideBySideInspector({
 
           {/* Panel 2: Carrier Tracking Webhooks */}
           <article
-            className={`flex h-full flex-col gap-3 rounded-[10px] border bg-white p-4 ${
+            className={`flex h-full min-w-0 flex-col gap-3 rounded-[10px] border bg-white p-3.5 ${
               isSlaBreach ? "border-[#FECDD3]" : isStalled ? "border-[#BFDBFE]" : "border-[#E2E8F0]"
             }`}
           >
-            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
-                  <Truck className="h-4 w-4 text-[#2563EB]" />
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A]">
+                  <Truck className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
                   <span>2. Carrier Tracking ({tracking.length})</span>
                 </h3>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                <span className="block truncate font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums">
                   {tracking[tracking.length - 1]?.event_id || "No scan IDs"}
                 </span>
               </div>
               {out_of_order_detected ? (
                 <span
-                  className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]"
+                  className="shrink-0 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#92400E]"
                   title="Webhooks arrived out of sequence and were automatically sorted chronologically"
                 >
                   Auto-sorted
                 </span>
               ) : isSlaBreach ? (
-                <span className="rounded-[6px] border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold text-[#9F1239]">
+                <span className="shrink-0 rounded-[6px] border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#9F1239]">
                   Mismatch
                 </span>
               ) : null}
@@ -528,41 +543,41 @@ export function SideBySideInspector({
                       )}
                       <span className={`absolute top-2 left-0 h-2.5 w-2.5 rounded-full ${dotColor}`} />
                       <div className={highlightCardClass}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-[#0F172A]">{evt.status}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold whitespace-nowrap text-[#0F172A]">{evt.status}</span>
                             {isLateDelivery && (
-                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                                 Late vs Promise
                               </span>
                             )}
                             {isCleanOrder && isOnTimeDelivery && (
-                              <span className="rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              <span className="shrink-0 rounded bg-[#059669] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                                 On Time
                               </span>
                             )}
                             {isDelayScan && (
-                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                                 Delayed Scan
                               </span>
                             )}
                             {isStalledLastScan && (
-                              <span className="rounded bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              <span className="shrink-0 rounded bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                                 Silent 48h+
                               </span>
                             )}
                             {isActiveAfterCancel && (
-                              <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                              <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                                 Active Scan on Cancelled
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                          <span className="font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums">
                             {evt.event_id}
                           </span>
                         </div>
                         <div
-                          className={`mt-0.5 font-mono text-[12px] font-medium tabular-nums ${
+                          className={`mt-0.5 font-mono text-[12px] font-medium whitespace-nowrap tabular-nums ${
                             isHighlighted
                               ? isStalledLastScan
                                 ? "font-semibold text-[#2563EB]"
@@ -588,28 +603,29 @@ export function SideBySideInspector({
 
           {/* Panel 3: Billing & Invoice Ledger */}
           <article
-            className={`flex h-full flex-col gap-3 rounded-[10px] border bg-white p-4 ${
+            className={`flex h-full min-w-0 flex-col gap-3 rounded-[10px] border bg-white p-3.5 ${
               isOvercharge ? "border-[#FDE68A]" : "border-[#E2E8F0]"
             }`}
           >
-            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0F172A]">
-                  <Receipt className="h-4 w-4 text-[#D97706]" />
+            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A]">
+                  <Receipt className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                   <span>3. Billing Ledger ({invoices.length})</span>
                 </h3>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                <span className="block truncate font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums">
                   {invoices[0]?.invoice_id || "No invoice linked"}
                 </span>
               </div>
-              <span className="rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#475569]">
                 USD Converted
               </span>
             </header>
 
             {invoices.length === 0 ? (
               <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-[13px] text-[#64748B]">
-                No carrier invoice linked to <span className="font-mono text-[#0F172A]">{orderId}</span> yet.
+                No carrier invoice linked to{" "}
+                <span className="font-mono whitespace-nowrap text-[#0F172A]">{orderId}</span> yet.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -659,11 +675,11 @@ export function SideBySideInspector({
                   return (
                     <div key={inv.invoice_id} className={`rounded-[8px] border p-3.5 text-[13px] ${cardSurface}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[13px] font-bold text-[#0F172A] tabular-nums">
+                        <span className="font-mono text-[13px] font-bold whitespace-nowrap text-[#0F172A] tabular-nums">
                           {inv.invoice_id}
                         </span>
                         <span
-                          className={`font-mono text-[14px] font-bold tabular-nums ${
+                          className={`font-mono text-[14px] font-bold whitespace-nowrap tabular-nums ${
                             isFlaggedBill || isOrphanBill ? "text-[#E11D48]" : "text-[#0F172A]"
                           }`}
                         >
@@ -672,42 +688,49 @@ export function SideBySideInspector({
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#64748B]">
-                        <span>
+                        <span className="whitespace-nowrap">
                           Raw:{" "}
-                          <span className="font-mono font-medium text-[#0F172A] tabular-nums">
+                          <span className="font-mono font-medium whitespace-nowrap text-[#0F172A] tabular-nums">
                             {inv.raw_currency} {inv.raw_amount}
                           </span>{" "}
-                          <span className="font-mono tabular-nums">(FX {inv.fx_rate_used})</span>
+                          <span className="font-mono whitespace-nowrap tabular-nums">(FX {inv.fx_rate_used})</span>
                         </span>
                         {isDuplicate && (
-                          <span className="rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                          <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                             DUPLICATE
                           </span>
                         )}
                         {exceedsTol && !isDuplicate && !isCancelled && isOvercharge && (
-                          <span className="rounded bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                          <span className="shrink-0 rounded bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-white uppercase">
                             OVER RATE
                           </span>
                         )}
                         {hasCarrierMismatch && (
-                          <span className="rounded bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                          <span className="shrink-0 rounded bg-[#E11D48] px-1.5 py-0.5 font-mono text-[10px] font-bold whitespace-nowrap text-white uppercase">
                             CARRIER MISMATCH ({inv.carrier_code} vs {erp?.carrier_code})
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums" title={inv.invoice_ts}>
+                      <div
+                        className="mt-1 font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums"
+                        title={inv.invoice_ts}
+                      >
                         Billed: {formatShortDate(inv.invoice_ts)}
                       </div>
 
                       {erp && (
                         <div className="mt-2.5 space-y-1.5 border-t border-[#E2E8F0] pt-2">
-                          <div className="flex items-center justify-between text-[12px]">
-                            <span className="text-[#64748B]">
-                              vs Agreed (<span className="font-mono tabular-nums">{formatUsd(contracted)}</span>)
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[12px]">
+                            <span className="whitespace-nowrap text-[#64748B]">
+                              vs Agreed (
+                              <span className="font-mono whitespace-nowrap tabular-nums">
+                                {formatUsd(contracted)}
+                              </span>
+                              )
                             </span>
                             <span
-                              className={`rounded px-1.5 py-0.5 font-mono text-[12px] font-bold tabular-nums ${
+                              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[12px] font-bold whitespace-nowrap tabular-nums ${
                                 isFlaggedBill
                                   ? exceedsTol && !isDuplicate && !isCancelled
                                     ? "bg-[#FEF3C7] text-[#92400E]"

@@ -87,8 +87,12 @@ def test_unassigned_carrier_orphan_and_post_simulation_invariants(temp_db):
     kpis = sim_summary["kpis"]
     assert round(sum(x["total_usd"] for x in sim_summary["by_carrier"]), 2) == kpis["total_at_risk_usd"]
     assert round(sum(x["total_usd"] for x in sim_summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
+    assert round(sum(f["savings_usd"] for f in sim_summary["top_3_fixes"]), 2) == kpis["total_at_risk_usd"]
     assert sum(x["count"] for x in sim_summary["by_carrier"]) == kpis["total_exceptions_count"]
     assert sum(x["count"] for x in sim_summary["by_exception_type"]) == kpis["total_exceptions_count"]
+    assert sum(f["exception_count"] for f in sim_summary["top_3_fixes"]) == kpis["total_exceptions_count"]
+    assert sim_summary["valuation_rules"]["orphan_tracking_flat_liability_usd"] == 250.0
+    assert sim_summary["funnel"]["orders_reconciled"] == kpis["total_orders_count"] + kpis["orphan_orders_count"]
 
 
 def test_cross_carrier_invoice_flags_mismatch_and_routes_dispute_to_billing_carrier(temp_db):

@@ -29,6 +29,9 @@ def test_safe_to_run_twice_zero_duplicates(tmp_path: Path):
     try:
         erp_rows, tracking_rows, billing_rows = load_seed_files(DEFAULT_DATA_DIR)
         first = ingest_records(conn, erp_rows, tracking_rows, billing_rows, batch_label="run_1")
+        for feed in ("erp", "tracking", "billing"):
+            s = first[feed]
+            assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
         assert first["erp"]["inserted"] >= 50
         assert first["tracking"]["inserted"] >= 150
         assert first["billing"]["inserted"] >= 50
@@ -45,6 +48,10 @@ def test_safe_to_run_twice_zero_duplicates(tmp_path: Path):
 
         # Run exact same batch a second time
         second = ingest_records(conn, erp_rows, tracking_rows, billing_rows, batch_label="run_2")
+        for feed in ("erp", "tracking", "billing"):
+            s = second[feed]
+            assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+            assert s["duplicates"] == s["total"]
         assert second["erp"]["inserted"] == 0
         assert second["tracking"]["inserted"] == 0
         assert second["billing"]["inserted"] == 0
@@ -103,10 +110,50 @@ def test_quarantine_reasons_and_replay(temp_db):
 
     res = replay_quarantine_record(conn, missing_carrier_row["quarantine_id"], payload, actor="TestOps")
     assert res["ok"] is True
+    assert res["replay_accounting"]["total"] == 1
+    assert (
+        res["replay_accounting"]["inserted"]
+        + res["replay_accounting"]["duplicates"]
+        + res["replay_accounting"]["quarantined"]
+        == 1
+    )
 
     inserted_order = conn.execute("SELECT * FROM orders WHERE order_id = 'ORD-1055'").fetchone()
     assert inserted_order is not None
     assert inserted_order["carrier_code"] == "APEX_FREIGHT"
+
+
+def test_blank_and_dirty_feed_zero_silent_drops(tmp_path: Path):
+    from swiftship.pipeline import reset_to_seed, simulate_dirty_feed
+
+    db_file = tmp_path / "dirty_acct.db"
+    seed_res = reset_to_seed(db_file)
+    for feed in ("erp", "tracking", "billing"):
+        s = seed_res["ingest_stats"][feed]
+        assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+
+    conn = get_connection(db_file)
+    try:
+        # Push dirty feed + extra blank rows to prove zero silent drops
+        sim = simulate_dirty_feed(conn)
+        for feed in ("erp", "tracking", "billing"):
+            s = sim["ingest_stats"][feed]
+            assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+
+        blank_stats = ingest_records(
+            conn,
+            erp_rows=[{}],
+            tracking_rows=[{"event_id": "", "order_id": ""}],
+            billing_rows=[{}],
+            batch_label="blank_test",
+        )
+        for feed in ("erp", "tracking", "billing"):
+            s = blank_stats[feed]
+            assert s["total"] == 1
+            assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+            assert s["quarantined"] == 1
+    finally:
+        conn.close()
 
 
 def test_schema_drift_renamed_columns(tmp_path: Path):

@@ -75,6 +75,12 @@ export async function simulateDirtyFeed(): Promise<{
     billing: { total: number; inserted: number; duplicates: number; quarantined: number };
     schema_mappings: Array<{ source: string; original_column: string; mapped_to: string }>;
   };
+  delta_summary?: {
+    total_before_usd: number;
+    total_after_usd: number;
+    net_delta_usd: number;
+    explanation: string;
+  };
 }> {
   return apiFetch(`/api/simulate-dirty-feed`, { method: "POST" });
 }

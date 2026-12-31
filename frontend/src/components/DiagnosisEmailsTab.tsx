@@ -121,8 +121,10 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
                     <span>{item.engine_meta.grounding.passed ? "Verified" : "Mismatch"}</span>
                   </span>
                   <span className="font-mono text-[#64748B] tabular-nums">
-                    {item.engine_meta.grounding.checked_ids.length} IDs ·{" "}
-                    {item.engine_meta.grounding.checked_amounts_usd.length} amounts
+                    {item.engine_meta.grounding.checked_ids.length}{" "}
+                    {item.engine_meta.grounding.checked_ids.length === 1 ? "ID" : "IDs"} ·{" "}
+                    {item.engine_meta.grounding.checked_amounts_usd.length}{" "}
+                    {item.engine_meta.grounding.checked_amounts_usd.length === 1 ? "amount" : "amounts"}
                   </span>
                 </div>
               </div>
@@ -137,9 +139,9 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
           {
             key: "carrier",
             data: activeCarrierDispute,
-            badge: `${activeCarrierDispute.item_count} Disputed Invoices · ${formatUsd(
-              activeCarrierDispute.total_disputed_usd
-            )}`,
+            badge: `${activeCarrierDispute.item_count} Disputed ${
+              activeCarrierDispute.item_count === 1 ? "Invoice" : "Invoices"
+            } · ${formatUsd(activeCarrierDispute.total_disputed_usd)}`,
             isCarrier: true,
           },
           {
@@ -218,8 +220,13 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
             </div>
 
             <div className="mt-3 font-mono text-[12px] text-[#64748B] tabular-nums">
-              Verified {data.grounding.checked_ids.length} exact IDs and{" "}
-              {data.grounding.checked_amounts_usd.length} exact dollar figures against database records.
+              {(() => {
+                const idCount = data.grounding.checked_ids.length;
+                const amtCount = data.grounding.checked_amounts_usd.length;
+                return `Verified ${idCount} exact ${idCount === 1 ? "ID" : "IDs"} and ${amtCount} exact ${
+                  amtCount === 1 ? "dollar figure" : "dollar figures"
+                } against database records.`;
+              })()}
             </div>
           </div>
         ))}

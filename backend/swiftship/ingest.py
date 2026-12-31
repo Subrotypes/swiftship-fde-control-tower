@@ -404,6 +404,20 @@ def validate_and_insert_invoice(
     return "inserted", None
 
 
+def _is_blank_row(raw_row: Any) -> bool:
+    if not isinstance(raw_row, dict) or not raw_row:
+        return True
+    for k, v in raw_row.items():
+        if k is None and not v:
+            continue
+        if isinstance(v, list):
+            if any(str(item).strip() for item in v if item is not None):
+                return False
+        elif v is not None and str(v).strip() != "":
+            return False
+    return True
+
+
 def ingest_records(
     conn: sqlite3.Connection,
     erp_rows: list[dict[str, Any]],
@@ -411,7 +425,7 @@ def ingest_records(
     billing_rows: list[dict[str, Any]],
     batch_label: str = "seed_batch",
 ) -> dict[str, Any]:
-    """Ingest raw lists from all 3 systems idempotently with quarantine and schema-drift logging."""
+    """Ingest raw lists from all 3 systems idempotently with strict accounting and quarantine."""
     seen_mappings: dict[tuple[str, str], dict[str, str]] = {}
 
     stats: dict[str, Any] = {
@@ -423,63 +437,98 @@ def ingest_records(
     }
 
     for raw_row in erp_rows:
-        norm = normalize_row_columns(raw_row, ERP_COLUMN_ALIASES, "erp", seen_mappings)
-        status, reason = validate_and_insert_erp(conn, norm, batch_label)
+        if _is_blank_row(raw_row):
+            status, reason, norm = "quarantined", "Empty or blank ERP row", {}
+        else:
+            norm = normalize_row_columns(raw_row, ERP_COLUMN_ALIASES, "erp", seen_mappings)
+            try:
+                status, reason = validate_and_insert_erp(conn, norm, batch_label)
+            except Exception as exc:
+                status, reason = "quarantined", f"Unexpected ERP validation error: {exc}"
         if status == "inserted":
             stats["erp"]["inserted"] += 1
         elif status == "duplicate":
             stats["erp"]["duplicates"] += 1
         else:
+            safe_payload = raw_row if isinstance(raw_row, dict) else {"raw_value": str(raw_row)}
             inserted_q = insert_quarantine(
                 conn,
                 source_system="erp",
-                record_key=str(norm.get("order_id") or raw_row.get("order_id") or "MISSING_ORDER_ID"),
-                raw_payload=raw_row,
+                record_key=str(norm.get("order_id") or safe_payload.get("order_id") or "MISSING_ORDER_ID"),
+                raw_payload=safe_payload,
                 reason=reason or "Validation failed",
                 batch_label=batch_label,
             )
             if inserted_q:
                 stats["erp"]["quarantined"] += 1
+            else:
+                stats["erp"]["duplicates"] += 1
 
     existing_max_seq_row = conn.execute("SELECT COALESCE(MAX(arrival_seq), 0) AS mx FROM tracking_events").fetchone()
     base_seq = int(existing_max_seq_row["mx"]) if existing_max_seq_row else 0
 
     for idx, raw_evt in enumerate(tracking_rows, start=1):
-        status, reason = validate_and_insert_tracking(conn, raw_evt, base_seq + idx, batch_label)
+        if _is_blank_row(raw_evt):
+            status, reason = "quarantined", "Empty or blank tracking event"
+        else:
+            try:
+                status, reason = validate_and_insert_tracking(conn, raw_evt, base_seq + idx, batch_label)
+            except Exception as exc:
+                status, reason = "quarantined", f"Unexpected tracking validation error: {exc}"
         if status == "inserted":
             stats["tracking"]["inserted"] += 1
         elif status == "duplicate":
             stats["tracking"]["duplicates"] += 1
         else:
+            safe_evt = raw_evt if isinstance(raw_evt, dict) else {"raw_value": str(raw_evt)}
             inserted_q = insert_quarantine(
                 conn,
                 source_system="tracking",
-                record_key=str(raw_evt.get("event_id") or raw_evt.get("order_id") or "MISSING_EVENT_ID"),
-                raw_payload=raw_evt,
+                record_key=str(safe_evt.get("event_id") or safe_evt.get("order_id") or "MISSING_EVENT_ID"),
+                raw_payload=safe_evt,
                 reason=reason or "Validation failed",
                 batch_label=batch_label,
             )
             if inserted_q:
                 stats["tracking"]["quarantined"] += 1
+            else:
+                stats["tracking"]["duplicates"] += 1
 
     for raw_inv in billing_rows:
-        norm_inv = normalize_row_columns(raw_inv, BILLING_COLUMN_ALIASES, "billing", seen_mappings)
-        status, reason = validate_and_insert_invoice(conn, norm_inv, batch_label)
+        if _is_blank_row(raw_inv):
+            status, reason, norm_inv = "quarantined", "Empty or blank billing row", {}
+        else:
+            norm_inv = normalize_row_columns(raw_inv, BILLING_COLUMN_ALIASES, "billing", seen_mappings)
+            try:
+                status, reason = validate_and_insert_invoice(conn, norm_inv, batch_label)
+            except Exception as exc:
+                status, reason = "quarantined", f"Unexpected billing validation error: {exc}"
         if status == "inserted":
             stats["billing"]["inserted"] += 1
         elif status == "duplicate":
             stats["billing"]["duplicates"] += 1
         else:
+            safe_inv = raw_inv if isinstance(raw_inv, dict) else {"raw_value": str(raw_inv)}
             inserted_q = insert_quarantine(
                 conn,
                 source_system="billing",
-                record_key=str(norm_inv.get("invoice_id") or raw_inv.get("invoice_id") or "MISSING_INVOICE_ID"),
-                raw_payload=raw_inv,
+                record_key=str(norm_inv.get("invoice_id") or safe_inv.get("invoice_id") or "MISSING_INVOICE_ID"),
+                raw_payload=safe_inv,
                 reason=reason or "Validation failed",
                 batch_label=batch_label,
             )
             if inserted_q:
                 stats["billing"]["quarantined"] += 1
+            else:
+                stats["billing"]["duplicates"] += 1
+
+    for feed in ("erp", "tracking", "billing"):
+        s = stats[feed]
+        if s["inserted"] + s["duplicates"] + s["quarantined"] != s["total"]:
+            raise AssertionError(
+                f"Ingestion accounting invariant violated for {feed}: "
+                f"{s['inserted']} + {s['duplicates']} + {s['quarantined']} != {s['total']}"
+            )
 
     mappings_list = list(seen_mappings.values())
     stats["schema_mappings"] = mappings_list
@@ -578,7 +627,12 @@ def replay_quarantine_record(
             (json.dumps(edited_payload, sort_keys=True, ensure_ascii=False), reason, rec_key, quarantine_id),
         )
         conn.commit()
-        return {"ok": False, "error": reason, "quarantine_id": quarantine_id}
+        return {
+            "ok": False,
+            "error": reason,
+            "quarantine_id": quarantine_id,
+            "replay_accounting": {"feed": source_system, "total": 1, "inserted": 0, "duplicates": 0, "quarantined": 1},
+        }
 
     now_iso = now_utc_iso()
     conn.execute(
@@ -603,4 +657,16 @@ def replay_quarantine_record(
         ),
     )
     conn.commit()
-    return {"ok": True, "status": status, "quarantine_id": quarantine_id, "record_key": rec_key}
+    return {
+        "ok": True,
+        "status": status,
+        "quarantine_id": quarantine_id,
+        "record_key": rec_key,
+        "replay_accounting": {
+            "feed": source_system,
+            "total": 1,
+            "inserted": 1 if status == "inserted" else 0,
+            "duplicates": 1 if status == "duplicate" else 0,
+            "quarantined": 0,
+        },
+    }

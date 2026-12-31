@@ -17,10 +17,17 @@ def test_part_c_diagnoses_and_emails_grounded(temp_db):
     diag = build_diagnosis_and_emails(conn)
     assert len(diag["top_3_diagnoses"]) == 3
 
-    for item in diag["top_3_diagnoses"]:
+    for idx, item in enumerate(diag["top_3_diagnoses"]):
         assert item["order_id"] in item["root_cause"]
         assert "$" in item["root_cause"]
         assert item["engine_meta"]["grounding"]["passed"] is True
+        if idx > 0:
+            assert diag["top_3_diagnoses"][idx - 1]["impact_usd"] >= item["impact_usd"]
+        if item["order_id"] == "ORD-1002":
+            assert item["invoiced_usd"] == 2980.0
+            assert item["contracted_rate_usd"] == 1120.0
+            assert "tolerance threshold" in item["root_cause"]
+            assert "$1,860.00" in item["root_cause"]
 
     carrier_email = diag["emails"]["carrier_dispute"]
     carrier_disputes = diag["emails"]["carrier_disputes"]
@@ -51,6 +58,44 @@ def test_grounding_checker_catches_hallucinated_id_and_dollar(temp_db):
     assert "ORD-999999" in check["mismatched_ids"]
     assert "INV-999999" in check["mismatched_ids"]
     assert 88888.88 in check["mismatched_amounts_usd"]
+
+
+def test_root_cause_billing_subtypes_and_cancelled_agreed_rate(temp_db):
+    from swiftship.reconcile import reconcile_all
+
+    _, conn = temp_db
+    # Inject a high-value duplicate invoice on ORD-1014 and a high-value cancelled-order invoice on ORD-1049
+    # so duplicate_invoice and cancelled_order_billed appear in Top 3 diagnoses for strict verification.
+    conn.execute(
+        """
+        INSERT INTO invoices (
+            invoice_id, order_id, carrier_code, invoiced_usd,
+            raw_amount, raw_currency, fx_rate_used, invoice_ts,
+            raw_invoice_date, refund_claim_usd, raw_refund_claim, source_batch
+        ) VALUES
+        ('INV-3998-DUP', 'ORD-1014', 'APEX_FREIGHT', 2400.00, '2400.00', 'USD', 1.0, '2026-12-30T11:00:00Z', '2026-12-30T11:00:00Z', 0.0, '0', 'test_subtype'),
+        ('INV-3999-CAN', 'ORD-1049', 'SWIFTLINE_CARGO', 2600.00, '2600.00', 'USD', 1.0, '2026-12-30T11:00:00Z', '2026-12-30T11:00:00Z', 0.0, '0', 'test_subtype')
+        """
+    )
+    conn.commit()
+    reconcile_all(conn)
+    diag = build_diagnosis_and_emails(conn)
+    top3 = diag["top_3_diagnoses"]
+    assert len(top3) == 3
+    assert top3[0]["impact_usd"] >= top3[1]["impact_usd"] >= top3[2]["impact_usd"]
+
+    by_exc_id = {t["exception_id"]: t for t in top3}
+    cancel_card = by_exc_id["EXC-BILL-CANCEL-ORD-1049-INV-3999-CAN"]
+    assert cancel_card["contracted_rate_usd"] == 0.0
+    assert "$0.00 valid billing obligation" in cancel_card["root_cause"]
+    assert cancel_card["engine_meta"]["grounding"]["passed"] is True
+
+    dup_card = by_exc_id["EXC-BILL-DUP-ORD-1014-INV-3998-DUP"]
+    assert dup_card["contracted_rate_usd"] == 780.0
+    assert dup_card["invoiced_usd"] == 3960.0  # 780 + 780 + 2400 across ORD-1014 invoices
+    assert "INV-3014" in dup_card["root_cause"] and "INV-3998-DUP" in dup_card["root_cause"]
+    assert "$3,960.00" in dup_card["root_cause"]
+    assert dup_card["engine_meta"]["grounding"]["passed"] is True
 
 
 def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
@@ -139,15 +184,26 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert str(db_mod.get_runtime_db_path()).replace("\\", "/").endswith("/tmp/swiftship.db")
     monkeypatch.delenv("VERCEL", raising=False)
 
-    # 5. Stretch #2: Simulate Dirty Feed (including renamed columns)
+    # 5. Stretch #2: Simulate Dirty Feed (including renamed columns, delta_summary, & exact sum parity)
     r_sim = client.post("/api/simulate-dirty-feed")
     assert r_sim.status_code == 200
     sim = r_sim.json()
     assert len(sim["ingest_stats"]["schema_mappings"]) > 0
     assert sim["ingest_stats"]["tracking"]["duplicates"] >= 1
+    assert "delta_summary" in sim and "net_delta_usd" in sim["delta_summary"]
+    for feed in ("erp", "tracking", "billing"):
+        s = sim["ingest_stats"][feed]
+        assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
 
-    # 6. Stretch #1: Edit & Replay Quarantined Record
-    q_list = client.get("/api/dashboard").json()["quarantine"]
+    dash_after_sim = client.get("/api/dashboard").json()
+    s_sim = dash_after_sim["summary"]
+    assert round(sum(c["total_usd"] for c in s_sim["by_carrier"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
+    assert round(sum(t["total_usd"] for t in s_sim["by_exception_type"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
+    assert round(sum(f["savings_usd"] for f in s_sim["top_3_fixes"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
+    assert s_sim["funnel"]["erp_raw_total"] == sum(r["erp_total"] for r in dash_after_sim["ingestion_runs"])
+
+    # 6. Stretch #1: Edit & Replay Quarantined Record -> verify Quarantine counts & exact sum parity
+    q_list = dash_after_sim["quarantine"]
     q_target = next(q for q in q_list if q["record_key"] == "ORD-1055" and q["status"] == "pending")
     fixed_payload = dict(q_target["raw_payload"])
     fixed_payload["carrier_code"] = "VELOCE_EXPRESS"
@@ -156,7 +212,15 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
         json={"payload": fixed_payload, "actor": "QA Reviewer"},
     )
     assert r_rep.status_code == 200
-    assert r_rep.json()["ok"] is True
+    rep_json = r_rep.json()
+    assert rep_json["ok"] is True
+    dash_after_replay = client.get("/api/dashboard").json()
+    s_rep = dash_after_replay["summary"]
+    assert s_rep["funnel"]["quarantine_replayed"] == 1
+    assert s_rep["funnel"]["quarantine_pending"] == s_rep["kpis"]["quarantined_records_count"]
+    assert round(sum(c["total_usd"] for c in s_rep["by_carrier"]), 2) == s_rep["kpis"]["total_at_risk_usd"]
+    assert round(sum(t["total_usd"] for t in s_rep["by_exception_type"]), 2) == s_rep["kpis"]["total_at_risk_usd"]
+    assert round(sum(f["savings_usd"] for f in s_rep["top_3_fixes"]), 2) == s_rep["kpis"]["total_at_risk_usd"]
 
     # 7. Grounding API check & CSV Export & Reset
     r_grd = client.post("/api/grounding/verify", json={"text": "Order ORD-99999 costs $123,456.00"})

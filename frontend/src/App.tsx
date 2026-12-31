@@ -11,6 +11,7 @@ import {
   MailCheck,
   Menu,
   PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   RotateCcw,
   Search,
@@ -77,6 +78,7 @@ export default function App() {
   // Active tab, collapsible sidebar & inspector mode
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarExpandedOverride, setSidebarExpandedOverride] = useState<boolean | null>(null);
   const [inspectMode, setInspectMode] = useState<InspectMode>("exceptions");
   const [orderHealthFilter, setOrderHealthFilter] = useState<OrderHealthFilter>("ALL");
   const [selectedExceptionId, setSelectedExceptionId] = useState<string | null>(null);
@@ -211,9 +213,14 @@ export default function App() {
       const mapCount = res.ingest_stats.schema_mappings.length;
       const dupCount = res.ingest_stats.tracking.duplicates;
       const qCount = res.ingest_stats.erp.quarantined + res.ingest_stats.billing.quarantined;
+      const deltaMsg = res.delta_summary?.explanation ? ` ${res.delta_summary.explanation}` : "";
       setBanner({
         kind: "info",
-        text: `Live Dirty Feed #${res.batch_seq} processed: auto-mapped ${mapCount} renamed columns, skipped ${dupCount} duplicate scan, quarantined ${qCount} invalid row(s), added ${res.new_order_id}.`,
+        text: `Live Dirty Feed #${res.batch_seq} processed: auto-mapped ${mapCount} renamed ${
+          mapCount === 1 ? "column" : "columns"
+        }, skipped ${dupCount} duplicate ${dupCount === 1 ? "scan" : "scans"}, quarantined ${qCount} invalid ${
+          qCount === 1 ? "row" : "rows"
+        }, added ${res.new_order_id}.${deltaMsg}`,
       });
       await loadDashboard(false);
       setDetailRefreshTick((t) => t + 1);
@@ -297,12 +304,22 @@ export default function App() {
   const cleanOrdersCount = orders.filter((o) => o.health_status === "clean").length;
   const orphanOrdersCount = orders.filter((o) => !o.in_erp).length;
 
+  const activeTypeTokens =
+    typeFilter === "ALL"
+      ? []
+      : typeFilter
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean);
   const hasActiveFilters =
     carrierFilter !== "ALL" ||
     tierFilter !== "ALL" ||
-    (inspectMode === "exceptions" ? typeFilter !== "ALL" : orderHealthFilter !== "ALL") ||
+    (inspectMode === "exceptions" ? activeTypeTokens.length > 0 : orderHealthFilter !== "ALL") ||
     searchQuery.trim() !== "";
   const carrierNameMap = new Map(filter_options.carriers.map((c) => [c.code, c.name]));
+
+  const isSidebarCollapsed =
+    sidebarExpandedOverride !== null ? !sidebarExpandedOverride : activeTab === "exceptions";
 
   const switchInspectMode = (mode: InspectMode) => {
     if (mode === inspectMode) return;
@@ -337,7 +354,7 @@ export default function App() {
     icon: typeof BarChart3;
   }> = [
     { id: "overview", label: "Overview & Fixes", icon: BarChart3 },
-    { id: "exceptions", label: "Exceptions", badge: exceptions.length, icon: AlertCircle },
+    { id: "exceptions", label: "Exceptions", badge: summary.kpis.total_exceptions_count, icon: AlertCircle },
     { id: "diagnosis", label: "Root Causes & Emails", icon: MailCheck },
     {
       id: "quarantine",
@@ -352,6 +369,7 @@ export default function App() {
 
   const handleNavClick = (id: ActiveTab) => {
     setActiveTab(id);
+    setSidebarExpandedOverride(null);
     setMobileSidebarOpen(false);
   };
 
@@ -367,19 +385,22 @@ export default function App() {
         />
       )}
 
-      {/* Left Obsidian Sidebar (220px fixed on lg+, drawer on mobile) */}
+      {/* Left Obsidian Sidebar (auto-collapses to 64px icon rail on Exceptions & Inspector; 220px elsewhere) */}
       <aside
         aria-label="Primary Sidebar"
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-transform duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:transform-none ${
-          mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-all duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:transform-none ${
+          isSidebarCollapsed ? "lg:w-[64px]" : "lg:w-[220px]"
+        } ${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
-        <div className="flex flex-col gap-5 p-4">
-          {/* Brand + Glowing Verified Math Status */}
+        <div className={`flex flex-col gap-5 ${isSidebarCollapsed ? "p-2.5 lg:items-center" : "p-4"}`}>
+          {/* Brand + Glowing Verified Math Status + Expand/Collapse Rail Toggle */}
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 px-1">
+            <div className={`flex items-center ${isSidebarCollapsed ? "flex-col gap-2" : "justify-between gap-2 px-1"}`}>
               <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#4F46E5] text-white">
+                <div
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#4F46E5] text-white"
+                  title="SwiftShip Control Tower"
+                >
                   <svg viewBox="0 0 16 16" fill="none" className="h-4 w-4" aria-hidden="true">
                     <path
                       d="M2.5 4.5L8 1.5L13.5 4.5V11.5L8 14.5L2.5 11.5V4.5Z"
@@ -391,63 +412,116 @@ export default function App() {
                     <path d="M8 7.5V14.5" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold leading-tight text-[#F8FAFC]">SwiftShip</div>
-                  <div className="text-[11px] font-medium text-[#94A3B8]">Control Tower</div>
-                </div>
+                {!isSidebarCollapsed && (
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold leading-tight text-[#F8FAFC]">SwiftShip</div>
+                    <div className="text-[11px] font-medium text-[#94A3B8]">Control Tower</div>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
-                aria-label="Collapse sidebar"
+                aria-label="Close navigation menu"
                 onClick={() => setMobileSidebarOpen(false)}
                 className="rounded p-1 text-[#94A3B8] hover:bg-[#1E293B] hover:text-white lg:hidden"
               >
                 <PanelLeftClose className="h-4 w-4" />
               </button>
+              <button
+                type="button"
+                aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar to icon rail"}
+                title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={() => setSidebarExpandedOverride(isSidebarCollapsed)}
+                className="hidden rounded p-1 text-[#94A3B8] hover:bg-[#1E293B] hover:text-white lg:inline-flex"
+              >
+                {isSidebarCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
             </div>
 
-            <div
-              role="status"
-              title={`Deterministic SQLite reconciliation · Snapshot ${formatShortDate(summary.as_of_utc)}`}
-              className="inline-flex items-center gap-2 self-start rounded-full border border-[#059669]/40 bg-[#059669]/15 px-2.5 py-1 text-[12px] font-medium text-[#6EE7B7]"
-            >
-              <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
-              <span>Verified Math</span>
-            </div>
+            {!isSidebarCollapsed ? (
+              <div
+                role="status"
+                title={`Deterministic SQLite reconciliation · Snapshot ${formatShortDate(summary.as_of_utc)}`}
+                className="inline-flex items-center gap-2 self-start rounded-full border border-[#059669]/40 bg-[#059669]/15 px-2.5 py-1 text-[12px] font-medium text-[#6EE7B7]"
+              >
+                <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
+                <span>Verified Math</span>
+              </div>
+            ) : (
+              <div
+                role="status"
+                title={`Verified Math · Snapshot ${formatShortDate(summary.as_of_utc)}`}
+                className="hidden h-7 w-7 items-center justify-center rounded-full border border-[#059669]/40 bg-[#059669]/15 lg:flex"
+              >
+                <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
+              </div>
+            )}
           </div>
 
           {/* 6 Navigation Links */}
-          <nav aria-label="Primary navigation" className="flex flex-col gap-1">
+          <nav aria-label="Primary navigation" className="flex w-full flex-col gap-1">
             {navItems.map(({ id, label, badge, badgeAlert, icon: Icon }) => {
               const isActive = activeTab === id;
+              const tooltipLabel = badge !== undefined ? `${label} (${badge})` : label;
               return (
                 <button
                   key={id}
                   type="button"
+                  title={tooltipLabel}
+                  aria-label={tooltipLabel}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => handleNavClick(id)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors duration-150 ${
+                  className={`relative flex w-full items-center rounded-[6px] text-[13px] font-medium transition-colors duration-150 ${
+                    isSidebarCollapsed
+                      ? "justify-center px-2 py-2.5"
+                      : "justify-between gap-2 px-2.5 py-2 text-left"
+                  } ${
                     isActive
                       ? "bg-[#4F46E5] text-white"
                       : "text-[#94A3B8] hover:bg-[#1E293B] hover:text-[#F8FAFC]"
                   }`}
                 >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </span>
-                  {badge !== undefined && (
-                    <span
-                      className={`inline-flex shrink-0 items-center justify-center rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                        isActive
-                          ? "bg-[#0B1120]/45 text-white"
-                          : badgeAlert
-                          ? "bg-[#D97706]/25 text-[#FCD34D]"
-                          : "bg-[#1E293B] text-[#E2E8F0]"
-                      }`}
-                    >
-                      {badge}
-                    </span>
+                  {isSidebarCollapsed ? (
+                    <>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {badge !== undefined && badge > 0 && (
+                        <span
+                          className={`absolute top-1 right-1 rounded-full px-1 font-mono text-[9px] leading-tight font-bold tabular-nums ${
+                            isActive
+                              ? "bg-[#0B1120]/70 text-white"
+                              : badgeAlert
+                              ? "bg-[#D97706] text-white"
+                              : "bg-[#334155] text-[#F8FAFC]"
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {badge !== undefined && (
+                        <span
+                          className={`inline-flex shrink-0 items-center justify-center rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                            isActive
+                              ? "bg-[#0B1120]/45 text-white"
+                              : badgeAlert
+                              ? "bg-[#D97706]/25 text-[#FCD34D]"
+                              : "bg-[#1E293B] text-[#E2E8F0]"
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </>
                   )}
                 </button>
               );
@@ -456,12 +530,14 @@ export default function App() {
         </div>
 
         {/* Sidebar Bottom Sync Footer */}
-        <div className="flex flex-col gap-1 border-t border-[#1E293B] p-4">
-          <span className="text-[11px] font-medium text-[#94A3B8]">Last Ledger Sync</span>
-          <span className="font-mono text-[12px] font-medium text-[#F8FAFC] tabular-nums">
-            {formatShortDate(summary.as_of_utc)}
-          </span>
-        </div>
+        {!isSidebarCollapsed && (
+          <div className="flex flex-col gap-1 border-t border-[#1E293B] p-4">
+            <span className="text-[11px] font-medium text-[#94A3B8]">Last Ledger Sync</span>
+            <span className="font-mono text-[12px] font-medium whitespace-nowrap text-[#F8FAFC] tabular-nums">
+              {formatShortDate(summary.as_of_utc)}
+            </span>
+          </div>
+        )}
       </aside>
 
       {/* Main Workspace Column */}
@@ -480,10 +556,13 @@ export default function App() {
             <h1 className="truncate text-[16px] font-semibold text-[#0F172A] sm:text-[18px]">
               {TAB_TITLES[activeTab]}
             </h1>
-            <span className="hidden rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[12px] text-[#64748B] tabular-nums md:inline-block">
-              {summary.kpis.total_orders_count} ERP Orders
+            <span className="hidden rounded-[6px] border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[12px] whitespace-nowrap text-[#64748B] tabular-nums md:inline-block">
+              {summary.kpis.total_orders_count}{" "}
+              {summary.kpis.total_orders_count === 1 ? "ERP Order" : "ERP Orders"}
               {Boolean(summary.kpis.orphan_orders_count)
-                ? ` · ${summary.kpis.orphan_orders_count} Orphans`
+                ? ` · ${summary.kpis.orphan_orders_count} ${
+                    summary.kpis.orphan_orders_count === 1 ? "Orphan" : "Orphans"
+                  }`
                 : ""}
             </span>
           </div>
@@ -531,7 +610,10 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => setActiveTab("overview")}
+                onClick={() => {
+                  setActiveTab("overview");
+                  setSidebarExpandedOverride(null);
+                }}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
               >
                 <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
@@ -548,6 +630,7 @@ export default function App() {
                 onClick={() => {
                   setInspectMode("exceptions");
                   setActiveTab("exceptions");
+                  setSidebarExpandedOverride(null);
                   setTypeFilter("SLA breach");
                 }}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
@@ -565,6 +648,7 @@ export default function App() {
                 onClick={() => {
                   setInspectMode("exceptions");
                   setActiveTab("exceptions");
+                  setSidebarExpandedOverride(null);
                   setTypeFilter("Billing overcharge");
                 }}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
@@ -580,7 +664,10 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={() => setActiveTab("quarantine")}
+                onClick={() => {
+                  setActiveTab("quarantine");
+                  setSidebarExpandedOverride(null);
+                }}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
               >
                 <span className="font-mono font-semibold tabular-nums">
@@ -596,7 +683,7 @@ export default function App() {
         )}
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 p-4 sm:p-6">
+        <main className={`flex-1 ${activeTab === "exceptions" ? "p-4 sm:px-5 sm:py-4" : "p-4 sm:p-6"}`}>
           {/* Live Feedback Banner */}
           {banner && (
             <div
@@ -638,6 +725,7 @@ export default function App() {
                 onFilterType={(t) => {
                   setInspectMode("exceptions");
                   setActiveTab("exceptions");
+                  setSidebarExpandedOverride(null);
                   setTypeFilter(t);
                 }}
               />
@@ -645,16 +733,19 @@ export default function App() {
                 byCarrier={summary.by_carrier}
                 byType={summary.by_exception_type}
                 top3Fixes={summary.top_3_fixes}
+                valuationRules={summary.valuation_rules}
                 activeCarrier={carrierFilter}
                 activeType={typeFilter}
                 onFilterCarrier={(code) => {
                   setInspectMode("exceptions");
                   setActiveTab("exceptions");
+                  setSidebarExpandedOverride(null);
                   setCarrierFilter((prev) => (prev === code ? "ALL" : code));
                 }}
                 onFilterType={(t) => {
                   setInspectMode("exceptions");
                   setActiveTab("exceptions");
+                  setSidebarExpandedOverride(null);
                   setTypeFilter((prev) => (prev === t ? "ALL" : t));
                 }}
               />
@@ -840,16 +931,21 @@ export default function App() {
                           <X className="h-3 w-3" />
                         </button>
                       )}
-                      {inspectMode === "exceptions" && typeFilter !== "ALL" && (
-                        <button
-                          type="button"
-                          onClick={() => setTypeFilter("ALL")}
-                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5]"
-                        >
-                          <span>{typeFilter}</span>
-                          <X className="h-3 w-3" />
-                        </button>
-                      )}
+                      {inspectMode === "exceptions" &&
+                        activeTypeTokens.map((tok) => (
+                          <button
+                            key={tok}
+                            type="button"
+                            onClick={() => {
+                              const remaining = activeTypeTokens.filter((item) => item !== tok);
+                              setTypeFilter(remaining.length > 0 ? remaining.join(",") : "ALL");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-medium text-[#4F46E5]"
+                          >
+                            <span>{tok}</span>
+                            <X className="h-3 w-3" />
+                          </button>
+                        ))}
                       {searchQuery.trim() !== "" && (
                         <button
                           type="button"
@@ -872,10 +968,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Split Layout: 340px Fixed-Width Left Queue + Spacious Right Inspector */}
-              <div className="flex flex-col items-start gap-4 lg:flex-row">
-                {/* Fixed 340px Left Queue */}
-                <div className="w-full shrink-0 overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-white lg:w-[340px]">
+              {/* Split Layout: Compact 276-288px Left Queue + >=900px Spacious Right Inspector */}
+              <div className="flex flex-col items-start gap-3.5 lg:flex-row">
+                {/* Compact Left Queue */}
+                <div className="w-full shrink-0 overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-white lg:w-[276px] xl:w-[288px]">
                   <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[12px] font-semibold text-[#0F172A]">
                     <span>
                       {inspectMode === "exceptions" ? "Exceptions Queue" : "All Reconciled Orders"} (
@@ -1053,7 +1149,7 @@ export default function App() {
 
           {activeTab === "audit" && (
             <div className="no-print">
-              <AuditAndRunsTab runs={ingestion_runs} auditLog={audit_log} />
+              <AuditAndRunsTab runs={ingestion_runs} auditLog={audit_log} funnel={summary.funnel} />
             </div>
           )}
 

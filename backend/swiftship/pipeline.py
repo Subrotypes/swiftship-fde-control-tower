@@ -63,6 +63,13 @@ def reset_to_seed(db_path: Optional[Path] = None, data_dir: Optional[Path] = Non
 
 def simulate_dirty_feed(conn: sqlite3.Connection, actor: str = "Live Feed Simulator") -> dict[str, Any]:
     """Stretch #2: Push a live messy batch including renamed ERP columns, duplicate webhook, and bad currency."""
+    before_summary = compute_financial_summary(conn)
+    before_excs = {
+        r["exception_id"]: dict(r)
+        for r in conn.execute("SELECT exception_id, order_id, carrier_code, exception_type, impact_usd FROM exceptions").fetchall()
+    }
+    before_carriers = {c["carrier_code"]: dict(c) for c in before_summary["by_carrier"]}
+
     sim_count = conn.execute(
         "SELECT COUNT(*) AS c FROM ingestion_runs WHERE batch_label LIKE 'live_dirty_feed_%'"
     ).fetchone()["c"]
@@ -171,6 +178,73 @@ def simulate_dirty_feed(conn: sqlite3.Connection, actor: str = "Live Feed Simula
         batch_label=f"live_dirty_feed_{seq}",
     )
     summary = reconcile_all(conn)
+
+    after_excs = {
+        r["exception_id"]: dict(r)
+        for r in conn.execute("SELECT exception_id, order_id, carrier_code, exception_type, impact_usd FROM exceptions").fetchall()
+    }
+    after_carriers = {c["carrier_code"]: dict(c) for c in summary["by_carrier"]}
+
+    added_excs = [
+        {
+            **after_excs[eid],
+            "carrier_name": _carrier_display_name(after_excs[eid]["carrier_code"]),
+        }
+        for eid in sorted(set(after_excs) - set(before_excs))
+    ]
+    resolved_excs = [
+        {
+            **before_excs[eid],
+            "carrier_name": _carrier_display_name(before_excs[eid]["carrier_code"]),
+        }
+        for eid in sorted(set(before_excs) - set(after_excs))
+    ]
+
+    all_carrier_codes = sorted(set(before_carriers) | set(after_carriers))
+    carrier_deltas = []
+    for c_code in all_carrier_codes:
+        b_c = before_carriers.get(c_code, {"total_usd": 0.0, "count": 0})
+        a_c = after_carriers.get(c_code, {"total_usd": 0.0, "count": 0})
+        delta_usd = round(float(a_c["total_usd"]) - float(b_c["total_usd"]), 2)
+        if delta_usd != 0.0 or int(a_c["count"]) != int(b_c["count"]):
+            carrier_deltas.append(
+                {
+                    "carrier_code": c_code,
+                    "carrier_name": _carrier_display_name(c_code),
+                    "before_usd": round(float(b_c["total_usd"]), 2),
+                    "after_usd": round(float(a_c["total_usd"]), 2),
+                    "delta_usd": delta_usd,
+                    "before_count": int(b_c["count"]),
+                    "after_count": int(a_c["count"]),
+                }
+            )
+
+    total_before = round(float(before_summary["kpis"]["total_at_risk_usd"]), 2)
+    total_after = round(float(summary["kpis"]["total_at_risk_usd"]), 2)
+    net_delta = round(total_after - total_before, 2)
+    delta_parts = [
+        f"{cd['carrier_name']} ({'+' if cd['delta_usd'] >= 0 else '-'}${abs(cd['delta_usd']):,.2f})"
+        for cd in carrier_deltas
+    ]
+    resolved_note = (
+        f" {len(resolved_excs)} prior issue(s) resolved by new carrier scans." if resolved_excs else ""
+    )
+    delta_explanation = (
+        f"Net exposure {'+' if net_delta >= 0 else '-'}${abs(net_delta):,.2f}: "
+        + (", ".join(delta_parts) if delta_parts else "$0.00 change")
+        + f".{resolved_note}"
+    )
+
+    delta_summary = {
+        "total_before_usd": total_before,
+        "total_after_usd": total_after,
+        "net_delta_usd": net_delta,
+        "added_exceptions": added_excs,
+        "resolved_exceptions": resolved_excs,
+        "carrier_deltas": carrier_deltas,
+        "explanation": delta_explanation,
+    }
+
     conn.execute(
         """
         INSERT INTO audit_log (timestamp, exception_id, order_id, action, actor, note, impact_usd)
@@ -182,9 +256,10 @@ def simulate_dirty_feed(conn: sqlite3.Connection, actor: str = "Live Feed Simula
             oid,
             actor,
             (
-                f"Pushed live dirty feed #{seq} with {len(ingest_stats['schema_mappings'])} schema column mappings, "
-                f"{ingest_stats['tracking']['duplicates']} duplicate webhook skipped, "
-                f"{ingest_stats['erp']['quarantined'] + ingest_stats['billing']['quarantined']} records quarantined."
+                f"Pushed live dirty feed #{seq}: auto-mapped {len(ingest_stats['schema_mappings'])} column(s), "
+                f"skipped {ingest_stats['tracking']['duplicates']} duplicate webhook(s), "
+                f"quarantined {ingest_stats['erp']['quarantined'] + ingest_stats['billing']['quarantined']} row(s). "
+                f"{delta_explanation}"
             ),
             summary["kpis"]["total_at_risk_usd"],
         ),
@@ -194,6 +269,7 @@ def simulate_dirty_feed(conn: sqlite3.Connection, actor: str = "Live Feed Simula
         "batch_seq": seq,
         "new_order_id": oid,
         "ingest_stats": ingest_stats,
+        "delta_summary": delta_summary,
         "summary": summary,
     }
 
@@ -529,7 +605,7 @@ def get_dashboard_payload(
         quarantine_list.append(qd)
 
     audit_rows = conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 60").fetchall()
-    run_rows = conn.execute("SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT 15").fetchall()
+    run_rows = conn.execute("SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT 50").fetchall()
     ingestion_runs = []
     for run in run_rows:
         rd = dict(run)

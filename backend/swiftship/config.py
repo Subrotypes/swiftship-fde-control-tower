@@ -49,6 +49,9 @@ STALLED_THRESHOLD_HOURS = 48.0
 STALLED_EXPEDITE_RISK_PCT = 0.10
 STALLED_EXPEDITE_MIN_USD = 180.00
 
+# Orphan tracking reserve: flat operational/misrouting exposure per unbilled orphan carrier stream
+ORPHAN_TRACKING_FLAT_LIABILITY_USD = 250.00
+
 # Allowed tracking lifecycle statuses
 VALID_TRACKING_STATUSES = {
     "PickedUp",

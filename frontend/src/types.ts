@@ -168,10 +168,49 @@ export interface CarrierDisputeEmail {
   grounding: GroundingResult;
 }
 
+export interface IngestionFunnel {
+  run_count: number;
+  erp_raw_total: number;
+  erp_inserted_runs: number;
+  erp_duplicates: number;
+  erp_quarantined_runs: number;
+  orders_valid_loaded: number;
+  orders_active: number;
+  orders_cancelled: number;
+  orders_orphan: number;
+  orders_reconciled: number;
+  tracking_raw_total: number;
+  tracking_loaded: number;
+  tracking_duplicates: number;
+  tracking_quarantined_runs: number;
+  billing_raw_total: number;
+  billing_loaded: number;
+  billing_duplicates: number;
+  billing_quarantined_runs: number;
+  quarantine_pending: number;
+  quarantine_replayed: number;
+  quarantine_total: number;
+  erp_pending: number;
+  erp_replayed: number;
+  tracking_pending: number;
+  tracking_replayed: number;
+  billing_pending: number;
+  billing_replayed: number;
+}
+
+export interface ValuationRules {
+  billing_tolerance_fixed_usd: number;
+  billing_tolerance_pct: number;
+  orphan_tracking_flat_liability_usd: number;
+  orphan_tracking_rule: string;
+}
+
 export interface DashboardPayload {
   summary: {
     as_of_utc: string;
     kpis: Kpis;
+    funnel?: IngestionFunnel;
+    valuation_rules?: ValuationRules;
     by_exception_type: TypeBreakdown[];
     by_carrier: CarrierBreakdown[];
     by_tier: TierBreakdown[];

@@ -1,10 +1,11 @@
-import type { CarrierBreakdown, RankedFix, TypeBreakdown } from "../types";
+import type { CarrierBreakdown, RankedFix, TypeBreakdown, ValuationRules } from "../types";
 import { formatUsd } from "../utils/format";
 
 interface AnalyticsAndFixesProps {
   byCarrier: CarrierBreakdown[];
   byType: TypeBreakdown[];
   top3Fixes: RankedFix[];
+  valuationRules?: ValuationRules;
   activeCarrier?: string;
   activeType?: string;
   onFilterCarrier: (carrierCode: string) => void;
@@ -25,7 +26,7 @@ const TYPE_META: Record<string, { barClass: string; dotClass: string; hint: stri
   "Orphan or conflict": {
     barClass: "bg-[#334155]",
     dotClass: "bg-[#334155]",
-    hint: "Missing order match or conflicting status",
+    hint: "Orphan bills at 100% invoiced; unbilled orphan feeds at $250 flat reserve",
   },
   "Stalled shipment": {
     barClass: "bg-[#2563EB]",
@@ -46,6 +47,7 @@ export function AnalyticsAndFixes({
   byCarrier,
   byType,
   top3Fixes,
+  valuationRules,
   activeCarrier = "ALL",
   activeType = "ALL",
   onFilterCarrier,
@@ -247,8 +249,19 @@ export function AnalyticsAndFixes({
             })}
           </div>
 
-          <footer className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#64748B]">
-            <span>100% of exposure mapped to prioritized fixes</span>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#64748B]">
+            <span
+              title={
+                valuationRules?.orphan_tracking_rule ||
+                "Orphan invoices valued at 100% billed USD; unbilled orphan tracking streams use $250.00 flat operational reserve."
+              }
+            >
+              100% exposure mapped · Unbilled orphan streams valued at{" "}
+              <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                {formatUsd(valuationRules?.orphan_tracking_flat_liability_usd ?? 250)}
+              </span>{" "}
+              flat reserve
+            </span>
             <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#065F46] tabular-nums">
               Δ $0.00
             </span>

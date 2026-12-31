@@ -8,7 +8,7 @@ interface HandoverPreviewTabProps {
 }
 
 export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabProps) {
-  const { kpis, top_3_fixes, by_exception_type, by_carrier } = summary;
+  const { kpis, funnel, valuation_rules, top_3_fixes, by_exception_type, by_carrier } = summary;
   const recoverableTotal = top_3_fixes.reduce((acc, f) => acc + f.savings_usd, 0);
 
   // Compute dynamic footer totals directly from the table rows so Total Reconciled never diverges
@@ -21,15 +21,17 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
     by_carrier.reduce((acc, c) => acc + c.total_usd, 0).toFixed(2)
   );
 
-  // Compute ingestion funnel dynamically across runs
-  const erpRawTotal = runs.reduce((acc, r) => acc + r.erp_total, 0);
-  const erpDuplicates = runs.reduce((acc, r) => acc + r.erp_duplicates, 0);
-  const erpHeld = runs.reduce((acc, r) => acc + r.erp_quarantined, 0);
-  const trkRawTotal = runs.reduce((acc, r) => acc + r.tracking_total, 0);
-  const trkInserted = runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
-  const billRawTotal = runs.reduce((acc, r) => acc + r.billing_total, 0);
-  const billInserted = runs.reduce((acc, r) => acc + r.billing_inserted, 0);
-  const totalReconciledOrders = kpis.total_orders_count + (kpis.orphan_orders_count ?? 0);
+  // Pull exact SQL-computed cumulative funnel counts so Audit & Runs, Overview, and 30-Day Plan match 100%
+  const erpRawTotal = funnel?.erp_raw_total ?? runs.reduce((acc, r) => acc + r.erp_total, 0);
+  const erpDuplicates = funnel?.erp_duplicates ?? runs.reduce((acc, r) => acc + r.erp_duplicates, 0);
+  const erpPendingHeld = funnel?.erp_pending ?? runs.reduce((acc, r) => acc + r.erp_quarantined, 0);
+  const totalQuarantinePending = funnel?.quarantine_pending ?? kpis.quarantined_records_count;
+  const totalQuarantineReplayed = funnel?.quarantine_replayed ?? 0;
+  const trkRawTotal = funnel?.tracking_raw_total ?? runs.reduce((acc, r) => acc + r.tracking_total, 0);
+  const trkLoaded = funnel?.tracking_loaded ?? runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
+  const billRawTotal = funnel?.billing_raw_total ?? runs.reduce((acc, r) => acc + r.billing_total, 0);
+  const billLoaded = funnel?.billing_loaded ?? runs.reduce((acc, r) => acc + r.billing_inserted, 0);
+  const totalReconciledOrders = funnel?.orders_reconciled ?? kpis.total_orders_count + (kpis.orphan_orders_count ?? 0);
 
   return (
     <div className="print-sheet mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8">
@@ -85,8 +87,9 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           valid loaded ERP orders with{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpDuplicates}</span>{" "}
           duplicates skipped and{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpHeld}</span>{" "}
-          quarantined, representing{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpPendingHeld}</span>{" "}
+          pending ERP quarantine ({totalQuarantinePending} active quarantined across all feeds
+          {totalQuarantineReplayed > 0 ? `, ${totalQuarantineReplayed} replayed` : ""}), representing{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.active_orders_count}
           </span>{" "}
@@ -100,9 +103,9 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           </span>{" "}
           reconciled Order IDs;{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{trkRawTotal}</span> tracking →{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{trkInserted}</span> loaded;{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{trkLoaded}</span> loaded;{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{billRawTotal}</span> billing →{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{billInserted}</span> loaded), we uncovered an exact{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{billLoaded}</span> loaded), we uncovered an exact{" "}
           <span className="font-mono font-bold text-[#0F172A] tabular-nums">
             {formatUsd(kpis.total_at_risk_usd)}
           </span>{" "}
@@ -110,7 +113,10 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_exceptions_count}
           </span>{" "}
-          verified exceptions:
+          verified exceptions (
+          {valuation_rules?.orphan_tracking_rule ||
+            "Orphan invoices valued at 100% invoiced USD; unbilled orphan tracking streams use a fixed $250.00 operational reserve per stream"}
+          ):
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

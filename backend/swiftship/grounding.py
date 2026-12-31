@@ -38,6 +38,11 @@ def collect_grounding_facts(conn: sqlite3.Connection) -> dict[str, Any]:
         valid_ids.add(r["quarantine_id"])
 
     # Also include per-order summed invoice totals and per-exception / per-carrier / per-type sums
+    for r in conn.execute(
+        "SELECT COALESCE(ROUND(SUM(invoiced_usd), 2), 0.0) AS s FROM invoices GROUP BY order_id"
+    ).fetchall():
+        valid_amounts.add(round(float(r["s"]), 2))
+
     for r in conn.execute("SELECT impact_usd, details_json FROM exceptions").fetchall():
         valid_amounts.add(round(float(r["impact_usd"]), 2))
         try:

@@ -10,6 +10,29 @@ from swiftship.config import CARRIER_METADATA
 from swiftship.grounding import try_llm_polish_diagnosis, verify_text_grounding
 
 
+def _resolve_order_amounts(
+    exc: dict[str, Any],
+    order: dict[str, Any] | None,
+    invoices: list[dict[str, Any]],
+) -> tuple[float, float, str, float]:
+    """Return (total_invoiced_usd, effective_agreed_usd, primary_inv_id, primary_inv_usd)."""
+    details = json.loads(exc["details_json"])
+    is_cancelled = bool(order and order.get("order_status") == "Cancelled")
+    # Effective agreed rate is $0.00 ONLY for orphan orders (no ERP record) or Cancelled ERP orders.
+    effective_agreed = (
+        0.0 if (order is None or is_cancelled) else round(float(order["contracted_rate_usd"]), 2)
+    )
+    if invoices:
+        total_invoiced = round(sum(float(inv["invoiced_usd"]) for inv in invoices), 2)
+        primary_inv_id = invoices[0]["invoice_id"]
+        primary_inv_usd = round(float(invoices[0]["invoiced_usd"]), 2)
+    else:
+        total_invoiced = round(float(details.get("invoiced_usd", 0.0)), 2)
+        primary_inv_id = details.get("invoice_id", "No Invoice")
+        primary_inv_usd = total_invoiced
+    return total_invoiced, effective_agreed, primary_inv_id, primary_inv_usd
+
+
 def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | None, events: list[dict[str, Any]], invoices: list[dict[str, Any]]) -> str:
     """Build exact plain-English root cause citing order ID, timestamps, and invoiced vs contracted amount."""
     oid = exc["order_id"]
@@ -18,9 +41,8 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
     customer = order["customer_name"] if order else "Unknown Customer"
     tier = order["customer_tier"] if order else exc["customer_tier"]
 
-    contracted = float(order["contracted_rate_usd"]) if order else float(details.get("contracted_rate_usd", 0.0))
-    invoiced = float(invoices[0]["invoiced_usd"]) if invoices else float(details.get("invoiced_usd", 0.0))
-    inv_id = invoices[0]["invoice_id"] if invoices else details.get("invoice_id", "No Invoice")
+    total_invoiced, contracted, inv_id, _ = _resolve_order_amounts(exc, order, invoices)
+    impact = round(float(exc["impact_usd"]), 2)
 
     if exc["exception_type"] == "SLA breach":
         promised_ts = details.get("promised_ts") or (order["promised_ts"] if order else "N/A")
@@ -34,8 +56,8 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
         )
         return (
             f"Order {oid} for {tier} customer {customer} ({carrier_name}) was {timing_phrase}. "
-            f"On invoice {inv_id}, SwiftShip was invoiced ${invoiced:,.2f} against a contracted rate of ${contracted:,.2f}, "
-            f"while the SLA miss triggered a contractual {tier} penalty exposure of ${exc['impact_usd']:,.2f}. "
+            f"On invoice {inv_id}, SwiftShip was invoiced ${total_invoiced:,.2f} against a contracted rate of ${contracted:,.2f}, "
+            f"while the SLA miss triggered a contractual {tier} penalty exposure of ${impact:,.2f}. "
             f"Next step: issue proactive customer update and claim service credit recovery from {carrier_name}."
         )
 
@@ -44,28 +66,30 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
         inv_ts = details.get("invoice_ts", invoices[0]["invoice_ts"] if invoices else "N/A")
         promised_ts = details.get("promised_ts") or (order["promised_ts"] if order else "N/A")
         target_inv_id = details.get("invoice_id", inv_id)
-        target_inv_amt = float(details.get("invoiced_usd", invoiced))
+        target_inv_amt = round(float(details.get("invoiced_usd", total_invoiced)), 2)
 
         if overcharge_kind == "duplicate_invoice":
-            orig_id = details.get("original_invoice_id", "primary invoice")
+            orig_id = details.get("original_invoice_id", inv_id)
             return (
-                f"Order {oid} ({tier} account {customer}, promised {promised_ts}) was double-billed by {carrier_name}. "
-                f"Duplicate invoice {target_inv_id} dated {inv_ts} billed ${target_inv_amt:,.2f} even though {orig_id} "
-                f"already covered the contracted rate of ${contracted:,.2f}, creating a ${exc['impact_usd']:,.2f} overcharge. "
-                f"Next step: place {target_inv_id} on AP payment hold and transmit dispute notice to {carrier_name}."
+                f"Order {oid} for {tier} account {customer} (promised {promised_ts}) was double-billed by {carrier_name} "
+                f"across invoices {orig_id} and {target_inv_id} (dated {inv_ts}), totaling ${total_invoiced:,.2f} invoiced "
+                f"against the contracted rate of ${contracted:,.2f}. Duplicate invoice {target_inv_id} adds a ${impact:,.2f} "
+                f"unauthorized duplicate charge. Next step: void duplicate {target_inv_id} (${impact:,.2f} credit due) and hold AP payout."
             )
         if overcharge_kind == "cancelled_order_billed":
+            created_ts = (order or {}).get("created_ts") or promised_ts
             return (
-                f"Order {oid} for {customer} (originally scheduled {promised_ts}) was marked Cancelled in ERP, "
-                f"yet {carrier_name} issued invoice {target_inv_id} on {inv_ts} for ${target_inv_amt:,.2f} against a "
-                f"contracted rate of ${contracted:,.2f}. SwiftShip faces ${exc['impact_usd']:,.2f} in invalid billing. "
-                f"Next step: reject invoice {target_inv_id} and require cancellation confirmation from {carrier_name}."
+                f"Order {oid} for {tier} account {customer} (created {created_ts}, scheduled {promised_ts}) was Cancelled in ERP "
+                f"with $0.00 valid billing obligation, yet {carrier_name} issued invoice {target_inv_id} on {inv_ts} for "
+                f"${target_inv_amt:,.2f}. SwiftShip faces ${impact:,.2f} in invalid cancelled-order charges. "
+                f"Next step: reject invoice {target_inv_id} (${impact:,.2f} credit due) and require cancellation confirmation from {carrier_name}."
             )
+        tolerance_usd = round(float(details.get("tolerance_usd", max(5.0, contracted * 0.02))), 2)
         return (
             f"Order {oid} for {tier} customer {customer} (promised {promised_ts}) was overbilled by {carrier_name} on "
-            f"invoice {target_inv_id} dated {inv_ts}. {carrier_name} invoiced ${target_inv_amt:,.2f} "
-            f"({details.get('raw_currency', 'USD')} {details.get('raw_amount', '')}) against a contracted rate of "
-            f"${contracted:,.2f}, creating a ${exc['impact_usd']:,.2f} overcharge above tolerance. "
+            f"invoice {target_inv_id} dated {inv_ts}. {carrier_name} billed ${target_inv_amt:,.2f} "
+            f"({details.get('raw_currency', 'USD')} {details.get('raw_amount', '')}) against the contracted rate of "
+            f"${contracted:,.2f} (tolerance threshold ${tolerance_usd:,.2f}), creating a ${impact:,.2f} overcharge delta. "
             f"Next step: short-pay {target_inv_id} to ${contracted:,.2f} and send the formal dispute notice."
         )
 
@@ -77,16 +101,16 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
         return (
             f"Order {oid} for {tier} customer {customer} ({carrier_name}, promised {promised_ts}) has gone silent in transit "
             f"for {silent_hours} hours since its last scan at {last_loc} on {last_ts}. "
-            f"Invoice {inv_id} reflects ${invoiced:,.2f} invoiced against ${contracted:,.2f} contracted, while "
-            f"${exc['impact_usd']:,.2f} in expedite and replacement risk is exposed. "
+            f"Invoice {inv_id} reflects ${total_invoiced:,.2f} invoiced against ${contracted:,.2f} contracted, while "
+            f"${impact:,.2f} in expedite and replacement risk is exposed. "
             f"Next step: escalate hub trace with {carrier_name} immediately before the delivery window is missed."
         )
 
     # Orphan or conflict
     return (
         f"Order {oid} ({carrier_name}) has an unresolved cross-system conflict: {exc['summary']} "
-        f"Recorded invoiced amount is ${invoiced:,.2f} against contracted rate ${contracted:,.2f}, "
-        f"putting ${exc['impact_usd']:,.2f} at risk. Next step: reconcile order ID with ERP and freeze settlement."
+        f"Recorded invoiced amount is ${total_invoiced:,.2f} against valid agreed rate ${contracted:,.2f}, "
+        f"putting ${impact:,.2f} at risk. Next step: reconcile order ID with ERP and freeze settlement."
     )
 
 
@@ -220,8 +244,7 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
         ]
 
         details = json.loads(exc["details_json"])
-        contracted = float(order["contracted_rate_usd"]) if order else float(details.get("contracted_rate_usd", 0.0))
-        invoiced = float(invoices[0]["invoiced_usd"]) if invoices else float(details.get("invoiced_usd", 0.0))
+        total_invoiced, effective_agreed, primary_inv_id, _ = _resolve_order_amounts(exc, order, invoices)
 
         template_prose = _format_root_cause_template(exc, order, events, invoices)
         structured_ctx = {
@@ -233,9 +256,9 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
             "promised_ts": details.get("promised_ts") or (order["promised_ts"] if order else None),
             "delivered_ts": details.get("delivered_ts"),
             "last_event_ts": details.get("last_event_ts"),
-            "invoice_id": details.get("invoice_id") or (invoices[0]["invoice_id"] if invoices else None),
-            "invoiced_usd": float(details.get("invoiced_usd", invoiced)),
-            "contracted_rate_usd": contracted,
+            "invoice_id": details.get("invoice_id") or primary_inv_id,
+            "invoiced_usd": total_invoiced,
+            "contracted_rate_usd": effective_agreed,
         }
         final_prose, engine_meta = try_llm_polish_diagnosis(structured_ctx, template_prose, conn)
 
@@ -250,8 +273,8 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
                 "carrier_code": exc["carrier_code"],
                 "carrier_name": CARRIER_METADATA.get(exc["carrier_code"], {}).get("name", exc["carrier_code"]),
                 "impact_usd": exc["impact_usd"],
-                "invoiced_usd": round(float(details.get("invoiced_usd", invoiced)), 2),
-                "contracted_rate_usd": round(contracted, 2),
+                "invoiced_usd": total_invoiced,
+                "contracted_rate_usd": effective_agreed,
                 "timestamps": {
                     "created_ts": order["created_ts"] if order else None,
                     "promised_ts": details.get("promised_ts") or (order["promised_ts"] if order else None),
@@ -263,6 +286,9 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
                 "engine_meta": engine_meta,
             }
         )
+    top_3_diagnoses.sort(key=lambda item: (-float(item["impact_usd"]), item["exception_id"]))
+    for idx, item in enumerate(top_3_diagnoses, start=1):
+        item["rank"] = idx
 
     primary_carrier_dispute, all_carrier_disputes = _build_carrier_disputes(conn)
 

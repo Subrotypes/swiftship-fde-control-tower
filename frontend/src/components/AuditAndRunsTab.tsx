@@ -1,13 +1,14 @@
 import { ArrowRightLeft, History, Layers } from "lucide-react";
-import type { AuditLogEntry, IngestionRun } from "../types";
+import type { AuditLogEntry, IngestionFunnel, IngestionRun } from "../types";
 import { formatShortDate, formatUsd } from "../utils/format";
 
 interface AuditAndRunsTabProps {
   runs: IngestionRun[];
   auditLog: AuditLogEntry[];
+  funnel?: IngestionFunnel;
 }
 
-export function AuditAndRunsTab({ runs, auditLog }: AuditAndRunsTabProps) {
+export function AuditAndRunsTab({ runs, auditLog, funnel }: AuditAndRunsTabProps) {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Left: Ingestion Runs & Schema Drift */}
@@ -18,9 +19,57 @@ export function AuditAndRunsTab({ runs, auditLog }: AuditAndRunsTabProps) {
             <span>Data Load History &amp; Column Auto-Mapping</span>
           </h2>
           <p className="mt-0.5 text-[13px] text-[#64748B]">
-            Every ingested feed safely skips duplicate rows, isolates malformed lines, and adapts automatically to renamed spreadsheet columns.
+            Every ingested feed enforces exact row accounting (received = added + dup + held), safely skips duplicate rows, and isolates malformed lines.
           </p>
         </div>
+
+        {funnel && (
+          <div className="mt-4 rounded-[8px] border border-[#C7D2FE] bg-[#EEF2FF]/45 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="font-semibold text-[#312E81]">
+                Cumulative Pipeline Totals ({funnel.run_count} {funnel.run_count === 1 ? "run" : "runs"} · Matches 30-Day Plan)
+              </span>
+              <span className="font-mono text-[11px] font-semibold text-[#4F46E5] tabular-nums">
+                {funnel.quarantine_replayed} replayed · {funnel.quarantine_pending} active quarantine
+              </span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
+              <div className="rounded-[6px] border border-[#C7D2FE] bg-white p-2.5">
+                <div className="font-semibold text-[#0F172A]">
+                  ERP Orders (<span className="font-mono tabular-nums">{funnel.erp_raw_total}</span> raw)
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
+                  <span className="font-semibold text-[#059669]">{funnel.orders_valid_loaded} valid</span> ·{" "}
+                  {funnel.erp_duplicates} dup ·{" "}
+                  <span className="font-semibold text-[#D97706]">{funnel.erp_pending} held</span>
+                  {funnel.erp_replayed > 0 ? ` (${funnel.erp_replayed} replayed)` : ""}
+                </div>
+              </div>
+              <div className="rounded-[6px] border border-[#C7D2FE] bg-white p-2.5">
+                <div className="font-semibold text-[#0F172A]">
+                  Tracking (<span className="font-mono tabular-nums">{funnel.tracking_raw_total}</span> raw)
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
+                  <span className="font-semibold text-[#059669]">{funnel.tracking_loaded} loaded</span> ·{" "}
+                  {funnel.tracking_duplicates} dup ·{" "}
+                  <span className="font-semibold text-[#D97706]">{funnel.tracking_pending} held</span>
+                  {funnel.tracking_replayed > 0 ? ` (${funnel.tracking_replayed} replayed)` : ""}
+                </div>
+              </div>
+              <div className="rounded-[6px] border border-[#C7D2FE] bg-white p-2.5">
+                <div className="font-semibold text-[#0F172A]">
+                  Billing (<span className="font-mono tabular-nums">{funnel.billing_raw_total}</span> raw)
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#64748B] tabular-nums">
+                  <span className="font-semibold text-[#059669]">{funnel.billing_loaded} loaded</span> ·{" "}
+                  {funnel.billing_duplicates} dup ·{" "}
+                  <span className="font-semibold text-[#D97706]">{funnel.billing_pending} held</span>
+                  {funnel.billing_replayed > 0 ? ` (${funnel.billing_replayed} replayed)` : ""}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="mt-4 space-y-3">
           {runs.map((run) => (
