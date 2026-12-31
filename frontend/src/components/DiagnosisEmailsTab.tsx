@@ -116,10 +116,24 @@ export function DiagnosisEmailsTab({ diagnosis }: DiagnosisEmailsTabProps) {
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#065F46]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
-                    <span>{item.engine_meta.grounding.passed ? "Verified" : "Mismatch"}</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#065F46]">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#059669]" />
+                      <span>{item.engine_meta.grounding.passed ? "Verified" : "Mismatch"}</span>
+                    </span>
+                    <span
+                      title={item.engine_meta.fallback_reason || "Gemini 2.5 Flash grounded output"}
+                      className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 font-medium ${
+                        item.engine_meta.engine === "gemini_llm_grounded"
+                          ? "border-[#C7D2FE] bg-[#EEF2FF] text-[#4F46E5]"
+                          : "border-[#E2E8F0] bg-white text-[#64748B]"
+                      }`}
+                    >
+                      {item.engine_meta.engine === "gemini_llm_grounded"
+                        ? "Gemini 2.5 Flash"
+                        : "Verified Template"}
+                    </span>
+                  </div>
                   <span className="font-mono text-[#64748B] tabular-nums">
                     {item.engine_meta.grounding.checked_ids.length}{" "}
                     {item.engine_meta.grounding.checked_ids.length === 1 ? "ID" : "IDs"} ·{" "}

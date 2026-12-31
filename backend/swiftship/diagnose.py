@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
+import os
 import sqlite3
 from typing import Any
 
-from swiftship.config import CARRIER_METADATA
+from swiftship.config import CARRIER_METADATA, PIPELINE_VERSION
 from swiftship.grounding import try_llm_polish_diagnosis, verify_text_grounding
 from swiftship.reconcile import format_raw_currency_amount
 
@@ -223,7 +226,8 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
         """
     ).fetchall()
 
-    top_3_diagnoses: list[dict[str, Any]] = []
+    gemini_enabled = bool(os.environ.get("GEMINI_API_KEY", "").strip())
+    prepared_items: list[dict[str, Any]] = []
     for rank, row in enumerate(top_exc_rows, start=1):
         exc = dict(row)
         oid = exc["order_id"]
@@ -246,7 +250,6 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
 
         details = json.loads(exc["details_json"])
         total_invoiced, effective_agreed, primary_inv_id, _ = _resolve_order_amounts(exc, order, invoices)
-
         template_prose = _format_root_cause_template(exc, order, events, invoices)
         structured_ctx = {
             "order_id": oid,
@@ -261,7 +264,101 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
             "invoiced_usd": total_invoiced,
             "contracted_rate_usd": effective_agreed,
         }
-        final_prose, engine_meta = try_llm_polish_diagnosis(structured_ctx, template_prose, conn)
+        cache_sig = hashlib.sha256(
+            json.dumps(
+                {
+                    "v": PIPELINE_VERSION,
+                    "exc_id": exc["exception_id"],
+                    "ctx": structured_ctx,
+                    "tpl": template_prose,
+                },
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()[:20]
+        cache_key = f"llm_diag_v1:{cache_sig}"
+
+        cached_entry = None
+        if gemini_enabled:
+            c_row = conn.execute("SELECT value FROM app_meta WHERE key = ?", (cache_key,)).fetchone()
+            if c_row:
+                try:
+                    cached_entry = json.loads(c_row["value"])
+                except Exception:
+                    cached_entry = None
+
+        prepared_items.append(
+            {
+                "rank": rank,
+                "exc": exc,
+                "oid": oid,
+                "order": order,
+                "events": events,
+                "invoices": invoices,
+                "details": details,
+                "total_invoiced": total_invoiced,
+                "effective_agreed": effective_agreed,
+                "template_prose": template_prose,
+                "structured_ctx": structured_ctx,
+                "cache_key": cache_key,
+                "cached_entry": cached_entry,
+            }
+        )
+
+    uncached_indices = [idx for idx, it in enumerate(prepared_items) if it["cached_entry"] is None]
+    llm_results: dict[int, tuple[str, dict[str, Any]]] = {}
+    if uncached_indices:
+        if gemini_enabled and len(uncached_indices) > 1:
+            # Execute uncached LLM calls concurrently with a thread-local SQLite guard so latency stays under ~1s
+            def _worker(idx: int) -> tuple[int, tuple[str, dict[str, Any]]]:
+                it = prepared_items[idx]
+                return idx, try_llm_polish_diagnosis(it["structured_ctx"], it["template_prose"], conn)
+
+            with ThreadPoolExecutor(max_workers=len(uncached_indices)) as pool:
+                for idx, res_pair in pool.map(_worker, uncached_indices):
+                    llm_results[idx] = res_pair
+        else:
+            for idx in uncached_indices:
+                it = prepared_items[idx]
+                llm_results[idx] = try_llm_polish_diagnosis(it["structured_ctx"], it["template_prose"], conn)
+
+    top_3_diagnoses: list[dict[str, Any]] = []
+    cache_dirty = False
+    for idx, it in enumerate(prepared_items):
+        exc = it["exc"]
+        oid = it["oid"]
+        order = it["order"]
+        events = it["events"]
+        invoices = it["invoices"]
+        details = it["details"]
+        total_invoiced = it["total_invoiced"]
+        effective_agreed = it["effective_agreed"]
+        template_prose = it["template_prose"]
+
+        if it["cached_entry"] is not None:
+            final_prose = str(it["cached_entry"]["root_cause"])
+            engine_meta = dict(it["cached_entry"]["engine_meta"])
+        else:
+            final_prose, engine_meta = llm_results[idx]
+            if (
+                gemini_enabled
+                and not engine_meta.get("fallback_used")
+                and engine_meta.get("engine") == "gemini_llm_grounded"
+            ):
+                # Enforce that exact formatted invoiced & agreed figures and order_id survive rewrite
+                required_tokens = (
+                    oid,
+                    f"${total_invoiced:,.2f}",
+                    f"${effective_agreed:,.2f}",
+                )
+                if not all(tok in final_prose for tok in required_tokens):
+                    final_prose = template_prose
+                    engine_meta = {
+                        "engine": "deterministic_template_after_token_guard",
+                        "fallback_used": True,
+                        "fallback_reason": "LLM omitted a required ID or dollar amount; enforced verified template.",
+                        "grounding": verify_text_grounding(template_prose, conn),
+                    }
+
         footer_and_body_check = verify_text_grounding(
             f"{final_prose}\nInvoiced: ${total_invoiced:,.2f} vs Agreed: ${effective_agreed:,.2f} (Exposure: ${exc['impact_usd']:,.2f})",
             conn,
@@ -281,9 +378,24 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
         else:
             engine_meta = {**engine_meta, "grounding": footer_and_body_check}
 
+        if (
+            gemini_enabled
+            and it["cached_entry"] is None
+            and not engine_meta.get("fallback_used")
+            and engine_meta.get("engine") == "gemini_llm_grounded"
+        ):
+            conn.execute(
+                "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)",
+                (
+                    it["cache_key"],
+                    json.dumps({"root_cause": final_prose, "engine_meta": engine_meta}, ensure_ascii=False),
+                ),
+            )
+            cache_dirty = True
+
         top_3_diagnoses.append(
             {
-                "rank": rank,
+                "rank": it["rank"],
                 "exception_id": exc["exception_id"],
                 "exception_type": exc["exception_type"],
                 "order_id": oid,
@@ -305,6 +417,8 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
                 "engine_meta": engine_meta,
             }
         )
+    if cache_dirty:
+        conn.commit()
     top_3_diagnoses.sort(key=lambda item: (-float(item["impact_usd"]), item["exception_id"]))
     for idx, item in enumerate(top_3_diagnoses, start=1):
         item["rank"] = idx

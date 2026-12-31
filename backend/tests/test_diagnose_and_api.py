@@ -62,6 +62,12 @@ def test_grounding_checker_catches_hallucinated_id_and_dollar(temp_db):
     assert "INV-999999" in check["mismatched_ids"]
     assert 88888.88 in check["mismatched_amounts_usd"]
 
+    # Uncomma-separated 4+ digit dollar figures must parse accurately (never truncated e.g. $2280.00 -> 228.0)
+    uncomma_check = verify_text_grounding("Order ORD-1001 penalty is $2280.00 on invoice INV-3001 ($640.00).", conn)
+    assert uncomma_check["passed"] is True
+    assert 2280.0 in uncomma_check["checked_amounts_usd"]
+    assert 228.0 not in uncomma_check["checked_amounts_usd"]
+
 
 def test_root_cause_billing_subtypes_and_cancelled_agreed_rate(temp_db):
     from swiftship.reconcile import reconcile_all

@@ -11,7 +11,7 @@ from typing import Any, Optional
 import httpx
 
 ID_PATTERN = re.compile(r"\b(?:ORD|INV|EVT|QRN)-[A-Z0-9-]+\b")
-DOLLAR_PATTERN = re.compile(r"\$([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")
+DOLLAR_PATTERN = re.compile(r"\$((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)")
 
 
 def collect_grounding_facts(conn: sqlite3.Connection) -> dict[str, Any]:
@@ -129,15 +129,22 @@ def try_llm_polish_diagnosis(
 
     prompt = (
         "You are a Forward Deployed Engineer writing a concise 3-sentence plain-English root cause for a VP of Operations.\n"
-        "You MUST preserve every exact Order ID, Invoice ID, timestamp, and dollar figure verbatim from the JSON facts below.\n"
-        "Do NOT invent or round any number.\n\n"
+        "You MUST preserve every exact Order ID, Invoice ID, timestamp, and comma-formatted dollar figure (e.g. $2,280.00) verbatim from the reference summary and JSON facts below.\n"
+        "Keep every exact dollar value including invoiced_usd, contracted_rate_usd, and impact_usd unchanged. Do NOT invent or round any number.\n\n"
+        f"REFERENCE SUMMARY:\n{fallback_text}\n\n"
         f"FACTS:\n{json.dumps(structured_context, indent=2)}"
     )
     try:
         resp = httpx.post(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
             params={"key": gemini_key},
-            json={"contents": [{"parts": [{"text": prompt}]}]},
+            json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "thinkingConfig": {"thinkingBudget": 0},
+                },
+            },
             timeout=10.0,
         )
         resp.raise_for_status()
