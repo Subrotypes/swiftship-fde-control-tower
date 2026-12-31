@@ -98,53 +98,52 @@ export default function App() {
   const dashboardReqIdRef = useRef(0);
   const detailAbortRef = useRef<AbortController | null>(null);
   const detailReqIdRef = useRef(0);
+  const excCacheRef = useRef<Map<string, ExceptionDetailPayload>>(new Map());
+  const orderCacheRef = useRef<Map<string, OrderDetailPayload>>(new Map());
 
-  const loadDashboard = useCallback(
-    async (keepSelection: boolean = true) => {
-      dashboardAbortRef.current?.abort();
-      const controller = new AbortController();
-      dashboardAbortRef.current = controller;
-      const reqId = ++dashboardReqIdRef.current;
-      setSyncingFilters(true);
-      try {
-        setError(null);
-        const data = await fetchDashboard(
-          {
-            carrier: carrierFilter,
-            tier: tierFilter,
-            exception_type: typeFilter,
-            search: searchQuery,
-          },
-          controller.signal
-        );
-        if (reqId !== dashboardReqIdRef.current || controller.signal.aborted) {
-          return;
-        }
-        setDashboard(data);
+  const clearDetailCaches = useCallback(() => {
+    excCacheRef.current.clear();
+    orderCacheRef.current.clear();
+  }, []);
 
-        const ids = new Set(data.exceptions.map((e) => e.exception_id));
-        setSelectedExceptionId((prev) =>
-          keepSelection && prev && ids.has(prev) ? prev : data.exceptions[0]?.exception_id ?? null
-        );
-
-        const orderIds = new Set((data.orders || []).map((o) => o.order_id));
-        setSelectedOrderId((prev) =>
-          keepSelection && prev && orderIds.has(prev) ? prev : data.orders?.[0]?.order_id ?? null
-        );
-      } catch (err: any) {
-        if (err?.name === "AbortError" || controller.signal.aborted) {
-          return;
-        }
-        setError(err?.message || "Failed to load dashboard");
-      } finally {
-        if (reqId === dashboardReqIdRef.current) {
-          setLoading(false);
-          setSyncingFilters(false);
-        }
+  // Always fetch the full unfiltered workspace dataset once per load/mutation so client-side
+  // pills, carrier bars, search, Inspect Slice ->, and Has Issues filter instantaneously without
+  // network roundtrips or stale partial arrays.
+  const loadDashboard = useCallback(async (keepSelection: boolean = true) => {
+    dashboardAbortRef.current?.abort();
+    const controller = new AbortController();
+    dashboardAbortRef.current = controller;
+    const reqId = ++dashboardReqIdRef.current;
+    setSyncingFilters(true);
+    try {
+      setError(null);
+      const data = await fetchDashboard(undefined, controller.signal);
+      if (reqId !== dashboardReqIdRef.current || controller.signal.aborted) {
+        return;
       }
-    },
-    [carrierFilter, tierFilter, typeFilter, searchQuery]
-  );
+      setDashboard(data);
+
+      const ids = new Set(data.exceptions.map((e) => e.exception_id));
+      setSelectedExceptionId((prev) =>
+        keepSelection && prev && ids.has(prev) ? prev : data.exceptions[0]?.exception_id ?? null
+      );
+
+      const orderIds = new Set((data.orders || []).map((o) => o.order_id));
+      setSelectedOrderId((prev) =>
+        keepSelection && prev && orderIds.has(prev) ? prev : data.orders?.[0]?.order_id ?? null
+      );
+    } catch (err: any) {
+      if (err?.name === "AbortError" || controller.signal.aborted) {
+        return;
+      }
+      setError(err?.message || "Failed to load dashboard");
+    } finally {
+      if (reqId === dashboardReqIdRef.current) {
+        setLoading(false);
+        setSyncingFilters(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     void loadDashboard(true);
@@ -252,6 +251,12 @@ export default function App() {
       setDetailLoading(false);
       return;
     }
+    const cached = excCacheRef.current.get(selectedExceptionId);
+    if (cached) {
+      setDetail(cached);
+      setDetailLoading(false);
+      return;
+    }
     const controller = new AbortController();
     detailAbortRef.current = controller;
     const reqId = ++detailReqIdRef.current;
@@ -259,6 +264,7 @@ export default function App() {
     fetchExceptionDetail(selectedExceptionId, controller.signal)
       .then((res) => {
         if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          excCacheRef.current.set(selectedExceptionId, res);
           setDetail(res);
         }
       })
@@ -274,13 +280,19 @@ export default function App() {
     return () => {
       controller.abort();
     };
-  }, [selectedExceptionId, inspectMode, detailRefreshTick, displayedExceptions.length]);
+  }, [selectedExceptionId, inspectMode, detailRefreshTick]);
 
   useEffect(() => {
     if (inspectMode !== "orders") return;
     detailAbortRef.current?.abort();
     if (!selectedOrderId || visibleOrders.length === 0) {
       setOrderDetail(null);
+      setDetailLoading(false);
+      return;
+    }
+    const cached = orderCacheRef.current.get(selectedOrderId);
+    if (cached) {
+      setOrderDetail(cached);
       setDetailLoading(false);
       return;
     }
@@ -291,6 +303,7 @@ export default function App() {
     fetchOrderDetail(selectedOrderId, controller.signal)
       .then((res) => {
         if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          orderCacheRef.current.set(selectedOrderId, res);
           setOrderDetail(res);
         }
       })
@@ -306,7 +319,7 @@ export default function App() {
     return () => {
       controller.abort();
     };
-  }, [selectedOrderId, inspectMode, detailRefreshTick, visibleOrders.length]);
+  }, [selectedOrderId, inspectMode, detailRefreshTick]);
 
   const handleAction = async (
     exceptionId: string,
@@ -314,16 +327,26 @@ export default function App() {
     note: string
   ) => {
     const res = await postExceptionAction(exceptionId, action, note);
+    if (res.unchanged) {
+      setBanner({
+        kind: "info",
+        text: `${exceptionId} is already ${res.resolution_status} — no duplicate Audit Log entry created.`,
+      });
+      return;
+    }
     setBanner({
       kind: "success",
       text: `${action} saved to Audit Log (${exceptionId} → ${res.resolution_status}).`,
     });
+    clearDetailCaches();
     await loadDashboard(true);
     if (inspectMode === "orders" && selectedOrderId) {
       const updatedOrder = await fetchOrderDetail(selectedOrderId);
+      orderCacheRef.current.set(selectedOrderId, updatedOrder);
       setOrderDetail(updatedOrder);
     } else {
       const updatedDetail = await fetchExceptionDetail(exceptionId);
+      excCacheRef.current.set(exceptionId, updatedDetail);
       setDetail(updatedDetail);
     }
   };
@@ -334,6 +357,7 @@ export default function App() {
       kind: "success",
       text: `Replayed ${res.record_key} cleanly (${res.status}) and updated all dollar figures.`,
     });
+    clearDetailCaches();
     await loadDashboard(true);
     setDetailRefreshTick((t) => t + 1);
   };
@@ -354,6 +378,7 @@ export default function App() {
           qCount === 1 ? "row" : "rows"
         }, added ${res.new_order_id}.${deltaMsg}`,
       });
+      clearDetailCaches();
       await loadDashboard(false);
       setDetailRefreshTick((t) => t + 1);
     } catch (err: any) {
@@ -376,6 +401,7 @@ export default function App() {
         kind: "info",
         text: "Restored dashboard to clean baseline snapshot.",
       });
+      clearDetailCaches();
       await loadDashboard(false);
       setDetailRefreshTick((t) => t + 1);
     } finally {
@@ -387,6 +413,7 @@ export default function App() {
     setBusyAction("rerun");
     try {
       const res = await rerunSeed();
+      clearDetailCaches();
       await loadDashboard(true);
       setDetailRefreshTick((t) => t + 1);
       setBanner({
@@ -469,7 +496,10 @@ export default function App() {
   const flaggedOrdersCount = displayedOrders.filter((o) => o.health_status === "flagged").length;
   const cleanOrdersCount = displayedOrders.filter((o) => o.health_status === "clean").length;
   const orphanOrdersCount = displayedOrders.filter((o) => !o.in_erp).length;
+  const totalExceptionsCount =
+    summary.kpis.total_exceptions ?? summary.kpis.total_exceptions_count;
   const totalReconciledOrders =
+    summary.kpis.total_reconciled_orders ??
     summary.cumulative_funnel?.orders_reconciled ??
     summary.funnel?.orders_reconciled ??
     summary.kpis.total_orders_count + (summary.kpis.orphan_orders_count ?? 0);
@@ -495,8 +525,9 @@ export default function App() {
           ? currentOrd
           : visibleOrders[0]?.order_id ?? null;
       setSelectedOrderId(targetOrd);
-      if (targetOrd && (!orderDetail || orderDetail.order_id !== targetOrd)) {
-        setDetailRefreshTick((t) => t + 1);
+      if (targetOrd && orderCacheRef.current.has(targetOrd)) {
+        setOrderDetail(orderCacheRef.current.get(targetOrd)!);
+        setDetailLoading(false);
       } else if (!targetOrd) {
         setOrderDetail(null);
         setDetailLoading(false);
@@ -509,8 +540,9 @@ export default function App() {
         : undefined;
       const targetExcId = matchingExc?.exception_id ?? displayedExceptions[0]?.exception_id ?? null;
       setSelectedExceptionId(targetExcId);
-      if (targetExcId && (!detail || detail.exception.exception_id !== targetExcId)) {
-        setDetailRefreshTick((t) => t + 1);
+      if (targetExcId && excCacheRef.current.has(targetExcId)) {
+        setDetail(excCacheRef.current.get(targetExcId)!);
+        setDetailLoading(false);
       } else if (!targetExcId) {
         setDetail(null);
         setDetailLoading(false);
@@ -526,7 +558,7 @@ export default function App() {
     icon: typeof BarChart3;
   }> = [
     { id: "overview", label: "Overview & Fixes", icon: BarChart3 },
-    { id: "exceptions", label: "Exceptions", badge: summary.kpis.total_exceptions_count, icon: AlertCircle },
+    { id: "exceptions", label: "Exceptions", badge: totalExceptionsCount, icon: AlertCircle },
     { id: "diagnosis", label: "Root Causes & Emails", icon: MailCheck },
     {
       id: "quarantine",
@@ -933,7 +965,7 @@ export default function App() {
                             : "bg-white text-[#475569]"
                         }`}
                       >
-                        {displayedExceptions.length}
+                        {totalExceptionsCount}
                       </span>
                     </button>
                     <button

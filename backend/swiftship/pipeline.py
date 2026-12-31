@@ -378,6 +378,16 @@ def apply_exception_action(
         return {"ok": False, "error": f"Exception '{exception_id}' not found."}
 
     new_status = ACTION_TO_STATUS[action]
+    current_status = str(exc["resolution_status"] or "open")
+    if current_status == new_status:
+        return {
+            "ok": True,
+            "unchanged": True,
+            "exception_id": exception_id,
+            "resolution_status": current_status,
+            "updated_at": exc["updated_at"],
+        }
+
     now_iso = now_utc_iso()
     conn.execute(
         "UPDATE exceptions SET resolution_status = ?, updated_at = ? WHERE exception_id = ?",

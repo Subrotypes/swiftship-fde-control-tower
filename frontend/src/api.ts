@@ -56,7 +56,7 @@ export async function postExceptionAction(
   action: "Approve Dispute" | "Mark Resolved" | "Escalate" | "Reopen",
   note: string = "",
   actor: string = "VP Operations"
-): Promise<{ ok: boolean; resolution_status: string; updated_at: string }> {
+): Promise<{ ok: boolean; unchanged?: boolean; resolution_status: string; updated_at: string }> {
   return apiFetch(`/api/exceptions/${encodeURIComponent(exceptionId)}/action`, {
     method: "POST",
     body: JSON.stringify({ action, note, actor }),

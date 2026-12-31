@@ -184,18 +184,38 @@ def test_clean_summary_text_formatting_and_funnel_replay_rerun(tmp_path):
 
         def assert_funnel_invariants(summary_obj):
             cf = summary_obj["cumulative_funnel"]
+            f_legacy = summary_obj["funnel"]
+            kpis = summary_obj["kpis"]
             assert cf["tracking"]["loaded"] == conn.execute("SELECT COUNT(*) FROM tracking_events").fetchone()[0]
             assert cf["billing"]["loaded"] == conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0]
             assert cf["erp"]["loaded"] == conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+            assert f_legacy["billing_raw_total"] == cf["billing"]["raw_received"]
+            assert f_legacy["billing_loaded"] == cf["billing"]["loaded"]
+            assert kpis["total_reconciled_orders"] == kpis["total_orders_count"] + kpis["orphan_orders_count"]
             for feed in ("erp", "tracking", "billing"):
                 b = cf[feed]
                 assert b["raw_received"] == b["loaded"] + b["duplicates"] + b["active_quarantine"]
 
-        assert_funnel_invariants(compute_financial_summary(conn))
+        seed_sum = compute_financial_summary(conn)
+        assert_funnel_invariants(seed_sum)
+        seed_bill_raw = seed_sum["cumulative_funnel"]["billing"]["raw_received"]
+        seed_bill_loaded = seed_sum["cumulative_funnel"]["billing"]["loaded"]
 
-        # Dirty Feed #1
-        simulate_dirty_feed(conn)
-        assert_funnel_invariants(compute_financial_summary(conn))
+        # Dirty Feed #1 -> must log billing.total == 2 (+1 added, 0 dup, 1 held INV-BAD-1)
+        dirty_res = simulate_dirty_feed(conn)
+        bill_stats = dirty_res["ingest_stats"]["billing"]
+        assert bill_stats == {"total": 2, "inserted": 1, "duplicates": 0, "quarantined": 1}
+        dirty_run = conn.execute(
+            "SELECT billing_total, billing_inserted, billing_duplicates, billing_quarantined "
+            "FROM ingestion_runs WHERE batch_label = 'live_dirty_feed_1'"
+        ).fetchone()
+        assert dict(dirty_run) == {
+            "billing_total": 2,
+            "billing_inserted": 1,
+            "billing_duplicates": 0,
+            "billing_quarantined": 1,
+        }
+        assert_funnel_invariants(dirty_res["summary"])
 
         # Replay ORD-2901 (ERP) and INV-BAD-1 (Billing) -> verify duplicate +$920 intact and funnel exact
         q_rows = {r["record_key"]: dict(r) for r in conn.execute("SELECT * FROM quarantine WHERE status='pending'").fetchall()}
@@ -212,6 +232,10 @@ def test_clean_summary_text_formatting_and_funnel_replay_rerun(tmp_path):
 
         after_replay = reconcile_all(conn)
         assert_funnel_invariants(after_replay)
+        assert after_replay["cumulative_funnel"]["billing"]["raw_received"] == seed_bill_raw + 2
+        assert after_replay["cumulative_funnel"]["billing"]["loaded"] == seed_bill_loaded + 2
+        assert after_replay["cumulative_funnel"]["billing"]["active_quarantine"] == 4
+        assert after_replay["cumulative_funnel"]["billing"]["duplicates"] == 0
         inv_bad_exc = conn.execute(
             "SELECT * FROM exceptions WHERE exception_id = 'EXC-BILL-DUP-ORD-2001-INV-BAD-1'"
         ).fetchone()

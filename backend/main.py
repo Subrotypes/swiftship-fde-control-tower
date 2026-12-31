@@ -192,7 +192,8 @@ async def exception_action(exception_id: str, body: ExceptionActionRequest) -> d
             raise HTTPException(status_code=400, detail=res.get("error", "Action failed"))
     finally:
         conn.close()
-    await _persist_if_blob()
+    if not res.get("unchanged"):
+        await _persist_if_blob()
     return res
 
 

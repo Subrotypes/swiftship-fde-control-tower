@@ -189,9 +189,41 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
         json={"action": "Approve Dispute", "actor": "QA Reviewer", "note": "Verified rate variance"},
     )
     assert r_act_final.status_code == 200
+    assert r_act_final.json().get("unchanged") is not True
+
+    # Calling Approve Dispute a second time immediately must be a no-op with 0 duplicate audit entries
+    r_act_dup = client.post(
+        f"/api/exceptions/{first_exc_id}/action",
+        json={"action": "Approve Dispute", "actor": "QA Reviewer", "note": "Duplicate click test"},
+    )
+    assert r_act_dup.status_code == 200
+    assert r_act_dup.json()["unchanged"] is True
+    assert r_act_dup.json()["resolution_status"] == "dispute_approved"
 
     audit_entries = client.get("/api/dashboard").json()["audit_log"]
     assert len(audit_entries) >= 5
+    dup_clicks_for_exc = [
+        a for a in audit_entries
+        if a["exception_id"] == first_exc_id and a["action"] == "APPROVE_DISPUTE" and a["note"] == "Duplicate click test"
+    ]
+    assert len(dup_clicks_for_exc) == 0
+    recent_approve_count = sum(
+        1 for a in audit_entries
+        if a["exception_id"] == first_exc_id and a["action"] == "APPROVE_DISPUTE"
+    )
+    assert recent_approve_count == 2  # 1st loop + r_act_final after Reopen; 0 added by r_act_dup
+
+    # Fresh second exception: calling Approve Dispute twice produces strictly 1 audit_log entry
+    second_exc_id = dash["exceptions"][1]["exception_id"]
+    r_s1 = client.post(f"/api/exceptions/{second_exc_id}/action", json={"action": "Approve Dispute", "actor": "VP Ops"})
+    r_s2 = client.post(f"/api/exceptions/{second_exc_id}/action", json={"action": "Approve Dispute", "actor": "VP Ops"})
+    assert r_s1.status_code == 200 and r_s1.json().get("unchanged") is not True
+    assert r_s2.status_code == 200 and r_s2.json()["unchanged"] is True
+    second_exc_approvals = [
+        a for a in client.get("/api/dashboard").json()["audit_log"]
+        if a["exception_id"] == second_exc_id and a["action"] == "APPROVE_DISPUTE"
+    ]
+    assert len(second_exc_approvals) == 1
 
     # Verify every carrier dispute email contains ONLY invoices belonging to that carrier and passes grounding
     diag_emails = client.get("/api/dashboard").json()["diagnosis"]["emails"]

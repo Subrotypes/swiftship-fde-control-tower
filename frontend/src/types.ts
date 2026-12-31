@@ -5,10 +5,12 @@ export interface Kpis {
   active_orders_count: number;
   total_orders_count: number;
   orphan_orders_count?: number;
+  total_reconciled_orders?: number;
   overcharges_found_usd: number;
   overcharges_count: number;
   quarantined_records_count: number;
   total_exceptions_count: number;
+  total_exceptions?: number;
   enterprise_sla_breaches: number;
   enterprise_sla_usd: number;
   standard_sla_breaches: number;

@@ -71,7 +71,15 @@ export function SideBySideInspector({
     setSelectedOrderExcId(orderDetail?.exceptions?.[0]?.exception_id ?? null);
   }, [orderDetail?.order_id, orderDetail?.exceptions?.length]);
 
-  if (loading) {
+  const activeOrderExc =
+    orderDetail && orderDetail.exceptions.length > 0
+      ? orderDetail.exceptions.find((e) => e.exception_id === selectedOrderExcId) ??
+        orderDetail.exceptions[0]
+      : null;
+
+  const isOrderMode = orderDetail !== null;
+  const hasRenderedContent = isOrderMode ? orderDetail !== null : detail !== null;
+  if (loading && !hasRenderedContent) {
     return (
       <div className="flex h-full min-h-[520px] items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-white p-8">
         <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#64748B]">
@@ -81,14 +89,6 @@ export function SideBySideInspector({
       </div>
     );
   }
-
-  const activeOrderExc =
-    orderDetail && orderDetail.exceptions.length > 0
-      ? orderDetail.exceptions.find((e) => e.exception_id === selectedOrderExcId) ??
-        orderDetail.exceptions[0]
-      : null;
-
-  const isOrderMode = orderDetail !== null;
   const activeException = isOrderMode ? activeOrderExc : detail?.exception ?? null;
   const erp = isOrderMode ? orderDetail.erp_record : detail?.erp_record ?? null;
   const tracking = isOrderMode ? orderDetail.tracking_records : detail?.tracking_records ?? [];
@@ -152,8 +152,21 @@ export function SideBySideInspector({
   const isOrphanOrConflict = activeException?.exception_type === "Orphan or conflict";
   const isCancelledOrder = erp?.order_status === "Cancelled";
 
+  const currentStatus = activeException?.resolution_status || "open";
+  const isDisputeApproved = currentStatus === "dispute_approved";
+  const isResolved = currentStatus === "resolved";
+  const isEscalated = currentStatus === "escalated";
+
   const triggerAction = async (act: "Approve Dispute" | "Mark Resolved" | "Escalate" | "Reopen") => {
     if (!activeException) return;
+    if (
+      (act === "Approve Dispute" && isDisputeApproved) ||
+      (act === "Mark Resolved" && isResolved) ||
+      (act === "Escalate" && isEscalated) ||
+      (act === "Reopen" && currentStatus === "open")
+    ) {
+      return;
+    }
     setBusyAction(act);
     try {
       await onAction(activeException.exception_id, act, note);
@@ -210,6 +223,12 @@ export function SideBySideInspector({
           </div>
 
           <div className="flex items-center gap-3">
+            {loading && (
+              <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-medium text-[#4F46E5]">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                Updating…
+              </span>
+            )}
             <div className="text-right">
               <div className="text-[11px] font-medium text-[#64748B]">
                 {isOrderMode && !isCleanOrder && orderDetail.exceptions.length > 1
@@ -241,38 +260,59 @@ export function SideBySideInspector({
             />
             <button
               type="button"
-              disabled={busyAction !== null}
+              disabled={busyAction !== null || isDisputeApproved}
+              title={isDisputeApproved ? "Already Dispute Approved" : "Approve carrier dispute"}
               onClick={() => triggerAction("Approve Dispute")}
-              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#059669] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[13px] font-semibold transition-opacity duration-150 ${
+                isDisputeApproved
+                  ? "cursor-not-allowed border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                  : "bg-[#059669] text-white hover:opacity-90 disabled:opacity-50"
+              }`}
             >
               {busyAction === "Approve Dispute" ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
+                <CheckCircle2 className={`h-3.5 w-3.5 ${isDisputeApproved ? "text-[#059669]" : ""}`} />
               )}
-              <span>Approve Dispute</span>
+              <span>{isDisputeApproved ? "Approve Dispute ✓" : "Approve Dispute"}</span>
             </button>
             <button
               type="button"
-              disabled={busyAction !== null}
+              disabled={busyAction !== null || isResolved}
+              title={isResolved ? "Already Marked Resolved" : "Mark exception resolved"}
               onClick={() => triggerAction("Mark Resolved")}
-              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B1120] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[13px] font-semibold transition-opacity duration-150 ${
+                isResolved
+                  ? "cursor-not-allowed border border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]"
+                  : "bg-[#0B1120] text-white hover:opacity-90 disabled:opacity-50"
+              }`}
             >
-              {busyAction === "Mark Resolved" && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-              <span>Mark Resolved</span>
+              {busyAction === "Mark Resolved" ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : isResolved ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#059669]" />
+              ) : null}
+              <span>{isResolved ? "Mark Resolved ✓" : "Mark Resolved"}</span>
             </button>
             <button
               type="button"
-              disabled={busyAction !== null}
+              disabled={busyAction !== null || isEscalated}
+              title={isEscalated ? "Already Escalated" : "Escalate exception"}
               onClick={() => triggerAction("Escalate")}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#FECDD3] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#E11D48] transition-colors duration-150 hover:bg-[#FFF1F2] disabled:opacity-50"
+              className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-[13px] font-semibold transition-colors duration-150 ${
+                isEscalated
+                  ? "cursor-not-allowed border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]"
+                  : "border-[#FECDD3] bg-white text-[#E11D48] hover:bg-[#FFF1F2] disabled:opacity-50"
+              }`}
             >
               {busyAction === "Escalate" ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : isEscalated ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#E11D48]" />
               ) : (
                 <Flag className="h-3.5 w-3.5" />
               )}
-              <span>Escalate</span>
+              <span>{isEscalated ? "Escalate ✓" : "Escalate"}</span>
             </button>
             {activeException.resolution_status !== "open" && (
               <button
