@@ -28,7 +28,7 @@ export function KpiStrip({
       <button
         type="button"
         onClick={() => onFilterType("ALL")}
-        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-5 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
+        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-4 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40 xl:p-5"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-[#475569]">Total $ at Risk</span>
@@ -64,7 +64,7 @@ export function KpiStrip({
       <button
         type="button"
         onClick={() => onFilterType(isSlaActive ? "ALL" : "SLA breach")}
-        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-5 text-left transition-colors duration-150 ${
+        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-4 text-left transition-colors duration-150 xl:p-5 ${
           isSlaActive
             ? "border-[#4F46E5] ring-1 ring-[#4F46E5]/30"
             : "border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
@@ -81,24 +81,24 @@ export function KpiStrip({
           </span>
           <Clock className="h-[18px] w-[18px] shrink-0 text-[#E11D48]" />
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono text-[28px] leading-[34px] font-bold tracking-tight text-[#0F172A] tabular-nums">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-mono text-[26px] leading-[32px] font-bold tracking-tight whitespace-nowrap text-[#0F172A] tabular-nums xl:text-[28px] xl:leading-[34px]">
             {kpis.sla_breach_rate_pct.toFixed(1)}%
           </span>
-          <span className="font-mono text-[12px] text-[#64748B] tabular-nums">
+          <span className="font-mono text-[11px] whitespace-nowrap text-[#64748B] tabular-nums xl:text-[12px]">
             ({kpis.breached_orders_count}/{kpis.active_orders_count} active)
           </span>
         </div>
-        <div className="flex flex-col gap-1 border-t border-[#F1F5F9] pt-2 text-[12px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium text-[#475569]">Enterprise</span>
-            <span className="font-mono font-semibold text-[#E11D48] tabular-nums">
+        <div className="flex flex-col gap-1 border-t border-[#F1F5F9] pt-2 text-[11px] xl:text-[12px]">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="shrink-0 font-medium text-[#475569]">Enterprise</span>
+            <span className="font-mono font-semibold whitespace-nowrap text-[#E11D48] tabular-nums">
               {kpis.enterprise_sla_breaches} ({formatUsd(kpis.enterprise_sla_usd)})
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium text-[#475569]">Standard</span>
-            <span className="font-mono font-medium text-[#0F172A] tabular-nums">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="shrink-0 font-medium text-[#475569]">Standard</span>
+            <span className="font-mono font-medium whitespace-nowrap text-[#0F172A] tabular-nums">
               {kpis.standard_sla_breaches} ({formatUsd(kpis.standard_sla_usd)})
             </span>
           </div>
@@ -109,7 +109,7 @@ export function KpiStrip({
       <button
         type="button"
         onClick={() => onFilterType(isOverchargeActive ? "ALL" : "Billing overcharge")}
-        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-5 text-left transition-colors duration-150 ${
+        className={`group flex h-full flex-col justify-between gap-2 rounded-[10px] border bg-white p-4 text-left transition-colors duration-150 xl:p-5 ${
           isOverchargeActive
             ? "border-[#4F46E5] ring-1 ring-[#4F46E5]/30"
             : "border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
@@ -140,7 +140,7 @@ export function KpiStrip({
       <button
         type="button"
         onClick={onJumpToQuarantine}
-        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-5 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40"
+        className="group flex h-full flex-col justify-between gap-2 rounded-[10px] border border-[#E2E8F0] bg-white p-4 text-left transition-colors duration-150 hover:border-[#CBD5E1] hover:bg-[#F8FAFC]/40 xl:p-5"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-[#475569]">Quarantined Records</span>

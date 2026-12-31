@@ -21,6 +21,9 @@ def test_part_c_diagnoses_and_emails_grounded(temp_db):
         assert item["order_id"] in item["root_cause"]
         assert "$" in item["root_cause"]
         assert item["engine_meta"]["grounding"]["passed"] is True
+        # Footer invoiced_usd must appear verbatim in root cause prose (zero footer mismatch)
+        assert f"${item['invoiced_usd']:,.2f}" in item["root_cause"]
+        assert f"${item['contracted_rate_usd']:,.2f}" in item["root_cause"]
         if idx > 0:
             assert diag["top_3_diagnoses"][idx - 1]["impact_usd"] >= item["impact_usd"]
         if item["order_id"] == "ORD-1002":
@@ -184,23 +187,47 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert str(db_mod.get_runtime_db_path()).replace("\\", "/").endswith("/tmp/swiftship.db")
     monkeypatch.delenv("VERCEL", raising=False)
 
-    # 5. Stretch #2: Simulate Dirty Feed (including renamed columns, delta_summary, & exact sum parity)
-    r_sim = client.post("/api/simulate-dirty-feed")
-    assert r_sim.status_code == 200
-    sim = r_sim.json()
-    assert len(sim["ingest_stats"]["schema_mappings"]) > 0
-    assert sim["ingest_stats"]["tracking"]["duplicates"] >= 1
-    assert "delta_summary" in sim and "net_delta_usd" in sim["delta_summary"]
-    for feed in ("erp", "tracking", "billing"):
-        s = sim["ingest_stats"][feed]
-        assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+    # 5. Stretch #2: Simulate Dirty Feed #1 AND #2 -> check KPI == Problem Type == Dispute Emails == All Orders parity
+    for feed_num in (1, 2):
+        before_dash = client.get("/api/dashboard").json()
+        before_carriers = {c["carrier_code"]: c["total_usd"] for c in before_dash["summary"]["by_carrier"]}
 
-    dash_after_sim = client.get("/api/dashboard").json()
-    s_sim = dash_after_sim["summary"]
-    assert round(sum(c["total_usd"] for c in s_sim["by_carrier"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
-    assert round(sum(t["total_usd"] for t in s_sim["by_exception_type"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
-    assert round(sum(f["savings_usd"] for f in s_sim["top_3_fixes"]), 2) == s_sim["kpis"]["total_at_risk_usd"]
-    assert s_sim["funnel"]["erp_raw_total"] == sum(r["erp_total"] for r in dash_after_sim["ingestion_runs"])
+        r_sim = client.post("/api/simulate-dirty-feed")
+        assert r_sim.status_code == 200
+        sim = r_sim.json()
+        assert len(sim["ingest_stats"]["schema_mappings"]) > 0
+        assert sim["ingest_stats"]["tracking"]["duplicates"] >= 1
+        assert "delta_summary" in sim and "net_delta_usd" in sim["delta_summary"]
+        for feed in ("erp", "tracking", "billing"):
+            s = sim["ingest_stats"][feed]
+            assert s["total"] == s["inserted"] + s["duplicates"] + s["quarantined"]
+
+        dash_after_sim = client.get("/api/dashboard").json()
+        s_sim = dash_after_sim["summary"]
+        k_sim = s_sim["kpis"]
+        after_carriers = {c["carrier_code"]: c["total_usd"] for c in s_sim["by_carrier"]}
+
+        assert round(sum(c["total_usd"] for c in s_sim["by_carrier"]), 2) == k_sim["total_at_risk_usd"]
+        assert round(sum(t["total_usd"] for t in s_sim["by_exception_type"]), 2) == k_sim["total_at_risk_usd"]
+        assert round(sum(f["savings_usd"] for f in s_sim["top_3_fixes"]), 2) == k_sim["total_at_risk_usd"]
+
+        bill_type = next(t for t in s_sim["by_exception_type"] if t["exception_type"] == "Billing overcharge")
+        disputes = dash_after_sim["diagnosis"]["emails"]["carrier_disputes"]
+        assert k_sim["overcharges_found_usd"] == bill_type["total_usd"]
+        assert k_sim["overcharges_count"] == bill_type["count"]
+        assert round(sum(d["total_disputed_usd"] for d in disputes), 2) == bill_type["total_usd"]
+        assert k_sim["total_orders_count"] + k_sim["orphan_orders_count"] == len(dash_after_sim["orders"])
+        assert s_sim["funnel"]["erp_raw_total"] == sum(r["erp_total"] for r in dash_after_sim["ingestion_runs"])
+
+        delta_map = {cd["carrier_code"]: cd["delta_usd"] for cd in sim["delta_summary"]["carrier_deltas"]}
+        for c_code in set(before_carriers) | set(after_carriers):
+            diff = round(after_carriers.get(c_code, 0.0) - before_carriers.get(c_code, 0.0), 2)
+            if diff != 0.0:
+                assert delta_map[c_code] == diff
+
+        for card in dash_after_sim["diagnosis"]["top_3_diagnoses"]:
+            assert card["engine_meta"]["grounding"]["passed"] is True
+            assert f"${card['invoiced_usd']:,.2f}" in card["root_cause"]
 
     # 6. Stretch #1: Edit & Replay Quarantined Record -> verify Quarantine counts & exact sum parity
     q_list = dash_after_sim["quarantine"]

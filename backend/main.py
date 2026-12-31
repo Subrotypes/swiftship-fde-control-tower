@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from swiftship.config import PIPELINE_VERSION
 from swiftship.db import (
     get_connection,
     has_blob_storage,
@@ -78,6 +79,18 @@ async def _ensure_state_loaded() -> None:
     if has_blob_storage():
         pulled = await pull_db_from_blob()
         if pulled:
+            conn = get_connection()
+            try:
+                ver_row = conn.execute("SELECT value FROM app_meta WHERE key = 'pipeline_version'").fetchone()
+                if ver_row and ver_row["value"] == PIPELINE_VERSION:
+                    return
+            except Exception:
+                pass
+            finally:
+                conn.close()
+            # Older Blob snapshot from prior deploy -> refresh cleanly to audited seed baseline once
+            reset_to_seed()
+            await push_db_to_blob()
             return
     result = bootstrap_if_empty()
     if result.get("seeded") and has_blob_storage():

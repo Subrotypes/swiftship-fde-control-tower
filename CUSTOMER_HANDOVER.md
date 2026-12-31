@@ -8,7 +8,7 @@
 
 ## 1. Diagnosis: Where the Money Is Going
 
-SwiftShip estimated roughly **$18,000/month** in losses from SLA penalties, billing disputes, and manual spreadsheet reconciliation. Across our full three-system ingestion funnel (**60** raw ERP rows → **54** valid loaded ERP orders with **3** duplicates skipped and **3** malformed rows quarantined, representing **52** active + **2** cancelled orders; plus **5** orphan tracking/invoice order IDs = **59** reconciled Order IDs; **225** raw tracking events → **211** loaded with **12** duplicates skipped and **2** quarantined; **65** raw billing invoices → **61** loaded with **4** quarantined), we uncovered an exact **$21,998.90/month** exposure across **36 verified exceptions**.
+SwiftShip estimated roughly **$18,000/month** in losses from SLA penalties, billing disputes, and manual spreadsheet reconciliation. Across our full three-system ingestion funnel (**60** raw ERP rows → **54** valid loaded ERP orders (**52** active + **2** cancelled, with **3** duplicates skipped and **3** malformed rows quarantined) + **5** unique orphan Order IDs = **59** reconciled Order IDs; **225** raw tracking events → **211** loaded with **12** duplicates skipped and **2** quarantined; **65** raw billing invoices → **61** loaded with **4** quarantined), we uncovered an exact **$21,998.90/month** exposure across **36 verified exceptions**.
 
 ### Breakdown of Monthly Loss ($21,998.90 Total across 36 Issues)
 
@@ -30,7 +30,7 @@ SwiftShip estimated roughly **$18,000/month** in losses from SLA penalties, bill
 
 ### Monthly Savings Opportunity — Top 3 Ranked Fixes
 
-1. **Fix #1 — Proactive 24h Hub Rescue & SLA Routing ($10,143.30/month across 16 Veloce Express issues):** Eliminate **$6,487.50** in Enterprise SLA penalties (5 breaches), **$796.80** in Standard SLA exposure (6 breaches), and rescue 5 stalled shipments (**$2,859.00**) before crossing 48 hours.
+1. **Fix #1 — Proactive 24h Hub Rescue & SLA Routing (Led by Veloce Express, $10,143.30/month across 16 issues):** Eliminate **$6,487.50** in Enterprise SLA penalties (5 breaches), **$796.80** in Standard SLA exposure (6 breaches), and rescue 5 stalled shipments (**$2,859.00**) before crossing 48 hours.
 2. **Fix #2 — Pre-Payment Invoice & Duplicate Gate ($8,987.20/month across 13 invoices):** Hold over-contract, FX-padded, duplicate, and cancelled bills pre-payout—recovering **$8,057.20** across 11 Apex Freight bills and **$930.00** across 2 SwiftLine Cargo bills.
 3. **Fix #3 — Order-ID & Cancellation Sync Gate ($2,868.40/month across 7 exceptions):** Require a valid ERP order ID before dispatch and halt Cancelled shipments—eliminating **$1,730.00** (3 orphan invoices valued at 100% billed USD), **$500.00** (2 unbilled orphan tracking streams at **$250.00** flat operational reserve each), and **$638.40** (2 status conflicts).
 

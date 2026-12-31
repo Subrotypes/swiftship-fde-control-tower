@@ -261,6 +261,24 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
             "contracted_rate_usd": effective_agreed,
         }
         final_prose, engine_meta = try_llm_polish_diagnosis(structured_ctx, template_prose, conn)
+        footer_and_body_check = verify_text_grounding(
+            f"{final_prose}\nInvoiced: ${total_invoiced:,.2f} vs Agreed: ${effective_agreed:,.2f} (Exposure: ${exc['impact_usd']:,.2f})",
+            conn,
+        )
+        if not footer_and_body_check["passed"]:
+            final_prose = template_prose
+            footer_and_body_check = verify_text_grounding(
+                f"{template_prose}\nInvoiced: ${total_invoiced:,.2f} vs Agreed: ${effective_agreed:,.2f} (Exposure: ${exc['impact_usd']:,.2f})",
+                conn,
+            )
+            engine_meta = {
+                "engine": "deterministic_template_after_footer_grounding",
+                "fallback_used": True,
+                "fallback_reason": "Footer or body failed SQLite grounding; enforced verified template fallback.",
+                "grounding": footer_and_body_check,
+            }
+        else:
+            engine_meta = {**engine_meta, "grounding": footer_and_body_check}
 
         top_3_diagnoses.append(
             {

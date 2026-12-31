@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 # Using a pinned evaluation baseline keeps dashboard/handover totals 100% reproducible.
 DEFAULT_AS_OF_UTC = "2026-12-30T12:00:00Z"
 DEFAULT_AS_OF_DT = datetime(2026, 12, 30, 12, 0, 0, tzinfo=timezone.utc)
+PIPELINE_VERSION = "2026.12.31.v4"
 
 # Deterministic FX conversion rates to USD
 FX_RATES_TO_USD: dict[str, float] = {

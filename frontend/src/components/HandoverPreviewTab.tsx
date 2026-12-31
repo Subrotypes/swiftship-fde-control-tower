@@ -31,6 +31,8 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
   const trkLoaded = funnel?.tracking_loaded ?? runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
   const billRawTotal = funnel?.billing_raw_total ?? runs.reduce((acc, r) => acc + r.billing_total, 0);
   const billLoaded = funnel?.billing_loaded ?? runs.reduce((acc, r) => acc + r.billing_inserted, 0);
+  const cancelledOrdersCount =
+    funnel?.orders_cancelled ?? Math.max(0, kpis.total_orders_count - kpis.active_orders_count);
   const totalReconciledOrders = funnel?.orders_reconciled ?? kpis.total_orders_count + (kpis.orphan_orders_count ?? 0);
 
   return (
@@ -84,20 +86,24 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.total_orders_count}
           </span>{" "}
-          valid loaded ERP orders with{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpDuplicates}</span>{" "}
-          duplicates skipped and{" "}
-          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpPendingHeld}</span>{" "}
-          pending ERP quarantine ({totalQuarantinePending} active quarantined across all feeds
-          {totalQuarantineReplayed > 0 ? `, ${totalQuarantineReplayed} replayed` : ""}), representing{" "}
+          valid loaded ERP orders (
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.active_orders_count}
           </span>{" "}
-          active shipments +{" "}
+          active +{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+            {cancelledOrdersCount}
+          </span>{" "}
+          cancelled, with{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpDuplicates}</span>{" "}
+          duplicates skipped and{" "}
+          <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{erpPendingHeld}</span>{" "}
+          pending ERP quarantine, {totalQuarantinePending} active quarantined across all feeds
+          {totalQuarantineReplayed > 0 ? `, ${totalQuarantineReplayed} replayed` : ""}) +{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {kpis.orphan_orders_count ?? 0}
           </span>{" "}
-          orphan IDs ={" "}
+          unique orphan Order IDs ={" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
             {totalReconciledOrders}
           </span>{" "}

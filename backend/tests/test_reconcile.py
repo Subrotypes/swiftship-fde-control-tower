@@ -62,8 +62,12 @@ def test_dollar_math_consistency_and_top_3_fixes(temp_db):
     assert sum(f["exception_count"] for f in fixes) == kpis["total_exceptions_count"]
 
 
+    assert "Led by Veloce Express" in fixes[0]["title"] or "Led by" in fixes[0]["title"]
+
+
 def test_unassigned_carrier_orphan_and_post_simulation_invariants(temp_db):
-    from swiftship.pipeline import simulate_dirty_feed
+    from swiftship.diagnose import build_diagnosis_and_emails
+    from swiftship.pipeline import get_dashboard_payload, simulate_dirty_feed
     from swiftship.reconcile import reconcile_all
 
     _, conn = temp_db
@@ -82,17 +86,42 @@ def test_unassigned_carrier_orphan_and_post_simulation_invariants(temp_db):
     carrier_names = {c["carrier_code"]: c["carrier_name"] for c in summary["by_carrier"]}
     assert carrier_names.get("UNKNOWN") == "Unassigned / Unknown Carrier"
 
-    simulate_dirty_feed(conn)
-    sim_summary = compute_financial_summary(conn)
-    kpis = sim_summary["kpis"]
-    assert round(sum(x["total_usd"] for x in sim_summary["by_carrier"]), 2) == kpis["total_at_risk_usd"]
-    assert round(sum(x["total_usd"] for x in sim_summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
-    assert round(sum(f["savings_usd"] for f in sim_summary["top_3_fixes"]), 2) == kpis["total_at_risk_usd"]
-    assert sum(x["count"] for x in sim_summary["by_carrier"]) == kpis["total_exceptions_count"]
-    assert sum(x["count"] for x in sim_summary["by_exception_type"]) == kpis["total_exceptions_count"]
-    assert sum(f["exception_count"] for f in sim_summary["top_3_fixes"]) == kpis["total_exceptions_count"]
-    assert sim_summary["valuation_rules"]["orphan_tracking_flat_liability_usd"] == 250.0
-    assert sim_summary["funnel"]["orders_reconciled"] == kpis["total_orders_count"] + kpis["orphan_orders_count"]
+    for _ in range(2):
+        before_sum = compute_financial_summary(conn)
+        before_by_c = {c["carrier_code"]: c["total_usd"] for c in before_sum["by_carrier"]}
+
+        sim_res = simulate_dirty_feed(conn)
+        dash = get_dashboard_payload(conn)
+        sim_summary = dash["summary"]
+        kpis = sim_summary["kpis"]
+        after_by_c = {c["carrier_code"]: c["total_usd"] for c in sim_summary["by_carrier"]}
+
+        # Exact parity across Carrier, Type, Fixes, and Billing Overcharges
+        assert round(sum(x["total_usd"] for x in sim_summary["by_carrier"]), 2) == kpis["total_at_risk_usd"]
+        assert round(sum(x["total_usd"] for x in sim_summary["by_exception_type"]), 2) == kpis["total_at_risk_usd"]
+        assert round(sum(f["savings_usd"] for f in sim_summary["top_3_fixes"]), 2) == kpis["total_at_risk_usd"]
+        assert sum(x["count"] for x in sim_summary["by_carrier"]) == kpis["total_exceptions_count"]
+        assert sum(x["count"] for x in sim_summary["by_exception_type"]) == kpis["total_exceptions_count"]
+        assert sum(f["exception_count"] for f in sim_summary["top_3_fixes"]) == kpis["total_exceptions_count"]
+
+        billing_row = next(t for t in sim_summary["by_exception_type"] if t["exception_type"] == "Billing overcharge")
+        disputes = build_diagnosis_and_emails(conn)["emails"]["carrier_disputes"]
+        assert kpis["overcharges_found_usd"] == billing_row["total_usd"]
+        assert kpis["overcharges_count"] == billing_row["count"]
+        assert round(sum(d["total_disputed_usd"] for d in disputes), 2) == billing_row["total_usd"]
+        assert sum(d["item_count"] for d in disputes) == billing_row["count"]
+
+        # Banner delta matches actual (after - before) per carrier
+        delta_map = {cd["carrier_code"]: cd for cd in sim_res["delta_summary"]["carrier_deltas"]}
+        for c_code in set(before_by_c) | set(after_by_c):
+            expected_delta = round(after_by_c.get(c_code, 0.0) - before_by_c.get(c_code, 0.0), 2)
+            if expected_delta != 0.0:
+                assert delta_map[c_code]["delta_usd"] == expected_delta
+
+        # All Orders count equals valid ERP + unique orphans
+        assert kpis["total_orders_count"] + kpis["orphan_orders_count"] == len(dash["orders"])
+        assert sim_summary["funnel"]["orders_reconciled"] == len(dash["orders"])
+        assert sim_summary["valuation_rules"]["orphan_tracking_flat_liability_usd"] == 250.0
 
 
 def test_cross_carrier_invoice_flags_mismatch_and_routes_dispute_to_billing_carrier(temp_db):

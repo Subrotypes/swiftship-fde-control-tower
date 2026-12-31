@@ -60,6 +60,25 @@ def _carrier_display_name(carrier_code: Optional[str]) -> str:
     return CARRIER_METADATA.get(code, {}).get("name", code)
 
 
+def get_orphan_order_ids(conn: sqlite3.Connection) -> list[str]:
+    """Return sorted distinct non-ERP Order IDs present across tracking, invoices, or exceptions."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT oid
+        FROM (
+            SELECT order_id AS oid FROM tracking_events
+            UNION
+            SELECT order_id AS oid FROM invoices
+            UNION
+            SELECT order_id AS oid FROM exceptions
+        )
+        WHERE oid NOT IN (SELECT order_id FROM orders)
+        ORDER BY oid ASC
+        """
+    ).fetchall()
+    return [r["oid"] for r in rows if r["oid"]]
+
+
 def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
     """Run deterministic reconciliation across ERP, Tracking, and Billing tables."""
     now_iso = _now_iso()
@@ -532,20 +551,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     total_orders = int(total_orders_row["total"] or 0)
     active_orders = int(total_orders_row["active_cnt"] or 0)
 
-    orphan_orders_row = conn.execute(
-        """
-        SELECT COUNT(DISTINCT oid) AS orphan_cnt
-        FROM (
-            SELECT order_id AS oid FROM tracking_events
-            UNION
-            SELECT order_id AS oid FROM invoices
-            UNION
-            SELECT order_id AS oid FROM exceptions
-        )
-        WHERE oid NOT IN (SELECT order_id FROM orders)
-        """
-    ).fetchone()
-    orphan_orders_count = int(orphan_orders_row["orphan_cnt"] or 0)
+    orphan_orders_count = len(get_orphan_order_ids(conn))
 
     quarantine_row = conn.execute(
         "SELECT COUNT(*) AS pending_cnt FROM quarantine WHERE status = 'pending'"
@@ -573,17 +579,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     breached_orders = int(sla_row["breached_orders"] or 0)
     sla_breach_rate_pct = round((breached_orders / active_orders) * 100.0, 1) if active_orders > 0 else 0.0
 
-    overcharge_row = conn.execute(
-        """
-        SELECT COUNT(*) AS cnt, COALESCE(ROUND(SUM(impact_usd), 2), 0.0) AS total_usd
-        FROM exceptions
-        WHERE exception_type = 'Billing overcharge'
-        """
-    ).fetchone()
-    overcharges_count = int(overcharge_row["cnt"] or 0)
-    overcharges_usd = float(overcharge_row["total_usd"] or 0.0)
-
-    # Breakdown by Exception Type
+    # Breakdown by Exception Type (single authoritative source for KPI + Charts + Fixes)
     by_type_rows = conn.execute(
         """
         SELECT exception_type,
@@ -595,6 +591,13 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
         """
     ).fetchall()
     by_exception_type = [dict(r) for r in by_type_rows]
+
+    billing_type_row = next(
+        (t for t in by_exception_type if t["exception_type"] == "Billing overcharge"),
+        None,
+    )
+    overcharges_count = int(billing_type_row["count"]) if billing_type_row else 0
+    overcharges_usd = round(float(billing_type_row["total_usd"]), 2) if billing_type_row else 0.0
 
     # Breakdown by Carrier
     by_carrier_rows = conn.execute(
@@ -650,16 +653,17 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     for r in fix1_rows:
         c_code = r["carrier_code"] or "UNKNOWN"
         fix1_by_carrier[c_code] = round(fix1_by_carrier.get(c_code, 0.0) + float(r["impact_usd"]), 2)
-    if len(fix1_by_carrier) == 1:
-        only_code = next(iter(fix1_by_carrier))
-        fix1_scope_label = _carrier_display_name(only_code)
-        fix1_carrier_note = ""
-    elif len(fix1_by_carrier) > 1:
+    if len(fix1_by_carrier) >= 1:
         fix1_sorted = sorted(fix1_by_carrier.items(), key=lambda kv: kv[1], reverse=True)
-        fix1_scope_label = f"Led by {_carrier_display_name(fix1_sorted[0][0])}, {len(fix1_sorted)} carriers"
-        fix1_carrier_note = " Carrier split: " + ", ".join(
-            f"{_carrier_display_name(code)} ${amt:,.2f}" for code, amt in fix1_sorted
-        ) + "."
+        lead_name = _carrier_display_name(fix1_sorted[0][0])
+        if len(fix1_sorted) == 1:
+            fix1_scope_label = f"Led by {lead_name}"
+            fix1_carrier_note = ""
+        else:
+            fix1_scope_label = f"Led by {lead_name}, {len(fix1_sorted)} carriers"
+            fix1_carrier_note = " Carrier split: " + ", ".join(
+                f"{_carrier_display_name(code)} ${amt:,.2f}" for code, amt in fix1_sorted
+            ) + "."
     else:
         fix1_scope_label = "Carrier Network"
         fix1_carrier_note = ""

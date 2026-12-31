@@ -134,6 +134,7 @@ export default function App() {
     if (inspectMode !== "exceptions") return;
     if (!selectedExceptionId) {
       setDetail(null);
+      setDetailLoading(false);
       return;
     }
     let cancelled = false;
@@ -157,6 +158,7 @@ export default function App() {
     if (inspectMode !== "orders") return;
     if (!selectedOrderId) {
       setOrderDetail(null);
+      setDetailLoading(false);
       return;
     }
     let cancelled = false;
@@ -303,6 +305,32 @@ export default function App() {
   const flaggedOrdersCount = orders.filter((o) => o.health_status === "flagged").length;
   const cleanOrdersCount = orders.filter((o) => o.health_status === "clean").length;
   const orphanOrdersCount = orders.filter((o) => !o.in_erp).length;
+  const totalReconciledOrders =
+    summary.funnel?.orders_reconciled ??
+    summary.kpis.total_orders_count + (summary.kpis.orphan_orders_count ?? 0);
+
+  // Keep inspector selection valid across filter/mode transitions so panel never hangs
+  useEffect(() => {
+    if (inspectMode === "orders") {
+      if (visibleOrders.length > 0) {
+        if (!selectedOrderId || !visibleOrders.some((o) => o.order_id === selectedOrderId)) {
+          setSelectedOrderId(visibleOrders[0].order_id);
+        }
+      } else if (selectedOrderId !== null) {
+        setSelectedOrderId(null);
+        setDetailLoading(false);
+      }
+    } else if (inspectMode === "exceptions") {
+      if (exceptions.length > 0) {
+        if (!selectedExceptionId || !exceptions.some((e) => e.exception_id === selectedExceptionId)) {
+          setSelectedExceptionId(exceptions[0].exception_id);
+        }
+      } else if (selectedExceptionId !== null) {
+        setSelectedExceptionId(null);
+        setDetailLoading(false);
+      }
+    }
+  }, [inspectMode, visibleOrders, exceptions, selectedOrderId, selectedExceptionId]);
 
   const activeTypeTokens =
     typeFilter === "ALL"
@@ -327,10 +355,18 @@ export default function App() {
       setInspectMode("orders");
       setTypeFilter("ALL");
       const currentOrd = detail?.exception?.order_id;
-      if (currentOrd && orders.some((o) => o.order_id === currentOrd)) {
-        setSelectedOrderId(currentOrd);
-      } else if (orders[0]) {
-        setSelectedOrderId(orders[0].order_id);
+      const pool = visibleOrders.length > 0 ? visibleOrders : orders;
+      const targetOrd =
+        currentOrd && pool.some((o) => o.order_id === currentOrd)
+          ? currentOrd
+          : pool[0]?.order_id ?? null;
+      setSelectedOrderId(targetOrd);
+      if (targetOrd && (!orderDetail || orderDetail.order_id !== targetOrd)) {
+        setDetailLoading(true);
+        setDetailRefreshTick((t) => t + 1);
+      } else if (!targetOrd) {
+        setOrderDetail(null);
+        setDetailLoading(false);
       }
     } else {
       setInspectMode("exceptions");
@@ -338,10 +374,14 @@ export default function App() {
       const matchingExc = currentOrd
         ? exceptions.find((e) => e.order_id === currentOrd)
         : undefined;
-      if (matchingExc) {
-        setSelectedExceptionId(matchingExc.exception_id);
-      } else if (exceptions[0]) {
-        setSelectedExceptionId(exceptions[0].exception_id);
+      const targetExcId = matchingExc?.exception_id ?? exceptions[0]?.exception_id ?? null;
+      setSelectedExceptionId(targetExcId);
+      if (targetExcId && (!detail || detail.exception.exception_id !== targetExcId)) {
+        setDetailLoading(true);
+        setDetailRefreshTick((t) => t + 1);
+      } else if (!targetExcId) {
+        setDetail(null);
+        setDetailLoading(false);
       }
     }
   };
@@ -805,7 +845,7 @@ export default function App() {
                             : "bg-white text-[#475569]"
                         }`}
                       >
-                        {orders.length}
+                        {totalReconciledOrders}
                       </span>
                     </button>
                   </div>

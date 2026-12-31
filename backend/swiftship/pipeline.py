@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from swiftship.config import CARRIER_METADATA, DEFAULT_AS_OF_DT
+from swiftship.config import CARRIER_METADATA, DEFAULT_AS_OF_DT, PIPELINE_VERSION
 from swiftship.db import DEFAULT_DATA_DIR, get_connection, init_db, reset_db
 from swiftship.diagnose import build_diagnosis_and_emails
 from swiftship.ingest import ingest_records, load_seed_files, now_utc_iso, replay_quarantine_record
@@ -33,6 +33,11 @@ def bootstrap_if_empty(db_path: Optional[Path] = None, data_dir: Optional[Path] 
             erp_rows, tracking_rows, billing_rows = load_seed_files(src_dir)
             ingest_stats = ingest_records(conn, erp_rows, tracking_rows, billing_rows, batch_label="seed_initial")
             summary = reconcile_all(conn)
+            conn.execute(
+                "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('pipeline_version', ?)",
+                (PIPELINE_VERSION,),
+            )
+            conn.commit()
             return {"seeded": True, "ingest_stats": ingest_stats, "summary": summary}
         return {"seeded": False, "summary": compute_financial_summary(conn)}
     finally:
@@ -54,6 +59,10 @@ def reset_to_seed(db_path: Optional[Path] = None, data_dir: Optional[Path] = Non
             VALUES (?, 'SYSTEM', 'ALL', 'PIPELINE_RESET', 'System', 'Reset database to clean baseline seed snapshot', 0.0)
             """,
             (now_utc_iso(),),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('pipeline_version', ?)",
+            (PIPELINE_VERSION,),
         )
         conn.commit()
         return {"ingest_stats": ingest_stats, "summary": summary}
