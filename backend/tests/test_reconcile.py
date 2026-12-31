@@ -282,5 +282,56 @@ def test_seed_rerun_dirty1_dirty2_tracking_sum_and_audit_dups(tmp_path):
             cf["tracking"]["loaded"] + cf["tracking"]["duplicates"] + cf["tracking"]["active_quarantine"]
             == cf["tracking"]["raw_received"]
         )
+        for feed in ("erp", "tracking", "billing"):
+            assert cf[feed]["loaded"] + cf[feed]["duplicates"] + cf[feed]["active_quarantine"] == cf[feed]["raw_received"]
+    finally:
+        conn.close()
+
+
+def test_handover_doc_clean_seed_parity_and_kpi_workflow_tracker(tmp_path):
+    from pathlib import Path
+    from swiftship.db import get_connection
+    from swiftship.pipeline import apply_exception_action, reset_to_seed
+    from swiftship.reconcile import compute_financial_summary
+
+    db_path = tmp_path / "handover_parity.db"
+    reset_to_seed(db_path)
+    conn = get_connection(db_path)
+    try:
+        summary = compute_financial_summary(conn)
+        kpis = summary["kpis"]
+        assert kpis["total_at_risk_usd"] == 21998.90
+        assert kpis["total_exceptions_count"] == 36
+        assert kpis["sla_breach_rate_pct"] == 21.2
+        assert kpis["overcharges_found_usd"] == 8987.20
+        assert kpis["quarantined_records_count"] == 9
+        assert kpis["actioned_exceptions_count"] == 0
+        assert kpis["under_dispute_usd"] == 0.0
+
+        # Approving a dispute updates under_dispute_usd tracker WITHOUT changing total_at_risk_usd
+        first_exc = conn.execute("SELECT exception_id, impact_usd FROM exceptions ORDER BY impact_usd DESC LIMIT 1").fetchone()
+        apply_exception_action(conn, first_exc["exception_id"], "Approve Dispute", actor="VP Ops")
+        after_sum = compute_financial_summary(conn)
+        assert after_sum["kpis"]["total_at_risk_usd"] == 21998.90
+        assert after_sum["kpis"]["under_dispute_usd"] == round(float(first_exc["impact_usd"]), 2)
+        assert after_sum["kpis"]["actioned_exceptions_count"] == 1
+
+        handover_path = Path(__file__).resolve().parents[2] / "CUSTOMER_HANDOVER.md"
+        handover_text = handover_path.read_text(encoding="utf-8")
+        for token in (
+            "$21,998.90",
+            "36 verified exceptions",
+            "21.2%",
+            "$8,987.20",
+            "$11,005.70",
+            "$8,817.20",
+            "$2,176.00",
+            "$10,143.30",
+            "$2,868.40",
+            "$250.00",
+            "**59** reconciled Order IDs",
+        ):
+            assert token in handover_text, f"Expected '{token}' in CUSTOMER_HANDOVER.md"
+        assert "SQLite" not in handover_text and "FastAPI" not in handover_text
     finally:
         conn.close()

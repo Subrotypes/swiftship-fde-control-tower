@@ -217,41 +217,53 @@ export default function App() {
     return displayedOrders.filter((o) => o.health_status === orderHealthFilter);
   }, [displayedOrders, orderHealthFilter]);
 
-  // Keep inspector selection valid across filter/mode transitions so panel never freezes
+  const effectiveExceptionId = useMemo(() => {
+    if (displayedExceptions.length === 0) return null;
+    if (selectedExceptionId && displayedExceptions.some((e) => e.exception_id === selectedExceptionId)) {
+      return selectedExceptionId;
+    }
+    return displayedExceptions[0].exception_id;
+  }, [displayedExceptions, selectedExceptionId]);
+
+  const effectiveOrderId = useMemo(() => {
+    if (visibleOrders.length === 0) return null;
+    if (selectedOrderId && visibleOrders.some((o) => o.order_id === selectedOrderId)) {
+      return selectedOrderId;
+    }
+    return visibleOrders[0].order_id;
+  }, [visibleOrders, selectedOrderId]);
+
+  // Keep inspector selection valid across filter/mode transitions so zombie selections are impossible
   useEffect(() => {
     if (!dashboard) return;
     if (inspectMode === "orders") {
-      if (visibleOrders.length > 0) {
-        if (!selectedOrderId || !visibleOrders.some((o) => o.order_id === selectedOrderId)) {
-          setSelectedOrderId(visibleOrders[0].order_id);
-        }
-      } else {
-        if (selectedOrderId !== null) setSelectedOrderId(null);
+      if (effectiveOrderId !== selectedOrderId) {
+        setSelectedOrderId(effectiveOrderId);
+      }
+      if (!effectiveOrderId) {
         setOrderDetail(null);
         setDetailLoading(false);
       }
     } else if (inspectMode === "exceptions") {
-      if (displayedExceptions.length > 0) {
-        if (!selectedExceptionId || !displayedExceptions.some((e) => e.exception_id === selectedExceptionId)) {
-          setSelectedExceptionId(displayedExceptions[0].exception_id);
-        }
-      } else {
-        if (selectedExceptionId !== null) setSelectedExceptionId(null);
+      if (effectiveExceptionId !== selectedExceptionId) {
+        setSelectedExceptionId(effectiveExceptionId);
+      }
+      if (!effectiveExceptionId) {
         setDetail(null);
         setDetailLoading(false);
       }
     }
-  }, [dashboard, inspectMode, visibleOrders, displayedExceptions, selectedOrderId, selectedExceptionId]);
+  }, [dashboard, inspectMode, effectiveOrderId, effectiveExceptionId, selectedOrderId, selectedExceptionId]);
 
   useEffect(() => {
     if (inspectMode !== "exceptions") return;
     detailAbortRef.current?.abort();
-    if (!selectedExceptionId || displayedExceptions.length === 0) {
+    if (!effectiveExceptionId || displayedExceptions.length === 0) {
       setDetail(null);
       setDetailLoading(false);
       return;
     }
-    const cached = excCacheRef.current.get(selectedExceptionId);
+    const cached = excCacheRef.current.get(effectiveExceptionId);
     if (cached) {
       setDetail(cached);
       setDetailLoading(false);
@@ -260,11 +272,12 @@ export default function App() {
     const controller = new AbortController();
     detailAbortRef.current = controller;
     const reqId = ++detailReqIdRef.current;
+    setDetail(null);
     setDetailLoading(true);
-    fetchExceptionDetail(selectedExceptionId, controller.signal)
+    fetchExceptionDetail(effectiveExceptionId, controller.signal)
       .then((res) => {
         if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
-          excCacheRef.current.set(selectedExceptionId, res);
+          excCacheRef.current.set(effectiveExceptionId, res);
           setDetail(res);
         }
       })
@@ -280,17 +293,17 @@ export default function App() {
     return () => {
       controller.abort();
     };
-  }, [selectedExceptionId, inspectMode, detailRefreshTick]);
+  }, [effectiveExceptionId, inspectMode, detailRefreshTick]);
 
   useEffect(() => {
     if (inspectMode !== "orders") return;
     detailAbortRef.current?.abort();
-    if (!selectedOrderId || visibleOrders.length === 0) {
+    if (!effectiveOrderId || visibleOrders.length === 0) {
       setOrderDetail(null);
       setDetailLoading(false);
       return;
     }
-    const cached = orderCacheRef.current.get(selectedOrderId);
+    const cached = orderCacheRef.current.get(effectiveOrderId);
     if (cached) {
       setOrderDetail(cached);
       setDetailLoading(false);
@@ -299,11 +312,12 @@ export default function App() {
     const controller = new AbortController();
     detailAbortRef.current = controller;
     const reqId = ++detailReqIdRef.current;
+    setOrderDetail(null);
     setDetailLoading(true);
-    fetchOrderDetail(selectedOrderId, controller.signal)
+    fetchOrderDetail(effectiveOrderId, controller.signal)
       .then((res) => {
         if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
-          orderCacheRef.current.set(selectedOrderId, res);
+          orderCacheRef.current.set(effectiveOrderId, res);
           setOrderDetail(res);
         }
       })
@@ -319,7 +333,7 @@ export default function App() {
     return () => {
       controller.abort();
     };
-  }, [selectedOrderId, inspectMode, detailRefreshTick]);
+  }, [effectiveOrderId, inspectMode, detailRefreshTick]);
 
   const handleAction = async (
     exceptionId: string,
@@ -338,16 +352,37 @@ export default function App() {
       kind: "success",
       text: `${action} saved to Audit Log (${exceptionId} → ${res.resolution_status}).`,
     });
+    detailAbortRef.current?.abort();
+    dashboardAbortRef.current?.abort();
+    const actionReqId = ++detailReqIdRef.current;
+    const dashReqId = ++dashboardReqIdRef.current;
     clearDetailCaches();
-    await loadDashboard(true);
-    if (inspectMode === "orders" && selectedOrderId) {
-      const updatedOrder = await fetchOrderDetail(selectedOrderId);
-      orderCacheRef.current.set(selectedOrderId, updatedOrder);
-      setOrderDetail(updatedOrder);
+
+    if (inspectMode === "orders" && effectiveOrderId) {
+      const [freshDash, updatedOrder] = await Promise.all([
+        fetchDashboard(),
+        fetchOrderDetail(effectiveOrderId),
+      ]);
+      if (dashReqId === dashboardReqIdRef.current) {
+        setDashboard(freshDash);
+      }
+      if (actionReqId === detailReqIdRef.current) {
+        orderCacheRef.current.set(effectiveOrderId, updatedOrder);
+        setOrderDetail(updatedOrder);
+      }
     } else {
-      const updatedDetail = await fetchExceptionDetail(exceptionId);
-      excCacheRef.current.set(exceptionId, updatedDetail);
-      setDetail(updatedDetail);
+      const [freshDash, updatedDetail] = await Promise.all([
+        fetchDashboard(),
+        fetchExceptionDetail(exceptionId),
+      ]);
+      if (dashReqId === dashboardReqIdRef.current) {
+        setDashboard(freshDash);
+      }
+      if (actionReqId === detailReqIdRef.current) {
+        excCacheRef.current.set(exceptionId, updatedDetail);
+        setSelectedExceptionId(exceptionId);
+        setDetail(updatedDetail);
+      }
     }
   };
 
@@ -510,6 +545,30 @@ export default function App() {
     (inspectMode === "exceptions" ? activeTypeTokens.length > 0 : orderHealthFilter !== "ALL") ||
     searchQuery.trim() !== "";
   const carrierNameMap = new Map(filter_options.carriers.map((c) => [c.code, c.name]));
+
+  // Strict synchronous invariant: Inspector MUST NEVER render an exception/order outside the active filtered list
+  const resolvedExceptionDetail =
+    inspectMode === "exceptions" && effectiveExceptionId
+      ? detail?.exception.exception_id === effectiveExceptionId
+        ? detail
+        : excCacheRef.current.get(effectiveExceptionId) ?? null
+      : null;
+  const validDetail =
+    resolvedExceptionDetail &&
+    displayedExceptions.some((e) => e.exception_id === resolvedExceptionDetail.exception.exception_id)
+      ? resolvedExceptionDetail
+      : null;
+
+  const resolvedOrderDetail =
+    inspectMode === "orders" && effectiveOrderId
+      ? orderDetail?.order_id === effectiveOrderId
+        ? orderDetail
+        : orderCacheRef.current.get(effectiveOrderId) ?? null
+      : null;
+  const validOrderDetail =
+    resolvedOrderDetail && visibleOrders.some((o) => o.order_id === resolvedOrderDetail.order_id)
+      ? resolvedOrderDetail
+      : null;
 
   const isSidebarCollapsed =
     sidebarExpandedOverride !== null ? !sidebarExpandedOverride : activeTab === "exceptions";
@@ -1184,7 +1243,7 @@ export default function App() {
                         </div>
                       ) : (
                         displayedExceptions.map((exc) => {
-                          const isSelected = exc.exception_id === selectedExceptionId;
+                          const isSelected = exc.exception_id === effectiveExceptionId;
                           const resBadge =
                             RESOLUTION_BADGE_MAP[exc.resolution_status] ?? RESOLUTION_BADGE_MAP.open;
                           return (
@@ -1245,7 +1304,7 @@ export default function App() {
                       </div>
                     ) : (
                       visibleOrders.map((ord) => {
-                        const isSelected = ord.order_id === selectedOrderId;
+                        const isSelected = ord.order_id === effectiveOrderId;
                         const isClean = ord.health_status === "clean";
                         return (
                           <button
@@ -1309,8 +1368,8 @@ export default function App() {
                 {/* Spacious Remaining ~72% Inspector */}
                 <div className="min-w-0 flex-1 w-full">
                   <SideBySideInspector
-                    detail={inspectMode === "exceptions" ? detail : null}
-                    orderDetail={inspectMode === "orders" ? orderDetail : null}
+                    detail={validDetail}
+                    orderDetail={validOrderDetail}
                     loading={detailLoading}
                     hasActiveFilters={hasActiveFilters}
                     onClearFilters={clearAllFilters}

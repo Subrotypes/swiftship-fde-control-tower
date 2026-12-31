@@ -228,7 +228,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
 
       {/* 2. Day 1 vs Weeks 2-4 */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5]/40 p-4">
+        <div className="print-card rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5]/40 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#065F46]">
             <CheckCircle2 className="h-4 w-4 text-[#059669]" />
             <span>2A. What Works Today (Day 1 — Zero IT Changes)</span>
@@ -240,7 +240,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
             <li>Ready-to-send carrier dispute notices and customer updates 100% matched to records.</li>
           </ul>
         </div>
-        <div className="rounded-[8px] border border-[#C7D2FE] bg-[#EEF2FF]/40 p-4">
+        <div className="print-card rounded-[8px] border border-[#C7D2FE] bg-[#EEF2FF]/40 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#312E81]">
             <Compass className="h-4 w-4 text-[#4F46E5]" />
             <span>2B. Weeks 2–4 Roadmap (Needs IT &amp; ERP Access)</span>
@@ -256,7 +256,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
 
       {/* 3. Ops Runbook & 4. 30-Day KPIs */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#0F172A]">
             <ClipboardList className="h-4 w-4 text-[#D97706]" />
             <span>3. Operations Team Runbook</span>
@@ -277,7 +277,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           </div>
         </div>
 
-        <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <h3 className="text-[15px] font-semibold text-[#0F172A]">
             4. 30-Day KPIs Proving Money Is Coming Back
           </h3>

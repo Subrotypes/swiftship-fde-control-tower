@@ -691,6 +691,21 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     total_at_risk_usd = float(total_risk_row["total_usd"] or 0.0)
     total_exceptions = int(total_risk_row["exc_cnt"] or 0)
 
+    status_progress_row = conn.execute(
+        """
+        SELECT
+            COALESCE(ROUND(SUM(CASE WHEN resolution_status = 'dispute_approved' THEN impact_usd ELSE 0 END), 2), 0.0) AS under_dispute_usd,
+            COALESCE(ROUND(SUM(CASE WHEN resolution_status = 'resolved' THEN impact_usd ELSE 0 END), 2), 0.0) AS resolved_usd,
+            COALESCE(ROUND(SUM(CASE WHEN resolution_status = 'escalated' THEN impact_usd ELSE 0 END), 2), 0.0) AS escalated_usd,
+            SUM(CASE WHEN resolution_status != 'open' THEN 1 ELSE 0 END) AS actioned_cnt
+        FROM exceptions
+        """
+    ).fetchone()
+    under_dispute_usd = float(status_progress_row["under_dispute_usd"] or 0.0)
+    resolved_usd = float(status_progress_row["resolved_usd"] or 0.0)
+    escalated_usd = float(status_progress_row["escalated_usd"] or 0.0)
+    actioned_exceptions_count = int(status_progress_row["actioned_cnt"] or 0)
+
     sla_row = conn.execute(
         """
         SELECT COUNT(DISTINCT order_id) AS breached_orders,
@@ -942,6 +957,10 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
             "enterprise_sla_usd": float(sla_row["ent_usd"] or 0.0),
             "standard_sla_breaches": int(sla_row["std_cnt"] or 0),
             "standard_sla_usd": float(sla_row["std_usd"] or 0.0),
+            "under_dispute_usd": under_dispute_usd,
+            "resolved_usd": resolved_usd,
+            "escalated_usd": escalated_usd,
+            "actioned_exceptions_count": actioned_exceptions_count,
         },
         "funnel": funnel,
         "cumulative_funnel": cumulative_funnel,

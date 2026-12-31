@@ -15,6 +15,10 @@ export interface Kpis {
   enterprise_sla_usd: number;
   standard_sla_breaches: number;
   standard_sla_usd: number;
+  under_dispute_usd?: number;
+  resolved_usd?: number;
+  escalated_usd?: number;
+  actioned_exceptions_count?: number;
 }
 
 export interface TypeBreakdown {

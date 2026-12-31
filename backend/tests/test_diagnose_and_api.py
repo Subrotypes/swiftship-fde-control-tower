@@ -224,6 +224,9 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
         if a["exception_id"] == second_exc_id and a["action"] == "APPROVE_DISPUTE"
     ]
     assert len(second_exc_approvals) == 1
+    post_act_kpis = client.get("/api/dashboard").json()["summary"]["kpis"]
+    assert post_act_kpis["under_dispute_usd"] > 0.0
+    assert post_act_kpis["actioned_exceptions_count"] >= 2
 
     # Verify every carrier dispute email contains ONLY invoices belonging to that carrier and passes grounding
     diag_emails = client.get("/api/dashboard").json()["diagnosis"]["emails"]

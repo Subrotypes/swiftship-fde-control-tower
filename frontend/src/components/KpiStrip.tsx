@@ -18,6 +18,14 @@ export function KpiStrip({
   const isSlaActive = activeTypeFilter === "SLA breach";
   const isOverchargeActive = activeTypeFilter === "Billing overcharge";
   const hasQuarantine = kpis.quarantined_records_count > 0;
+  const underDisputeUsd = kpis.under_dispute_usd ?? 0;
+  const resolvedUsd = kpis.resolved_usd ?? 0;
+  const escalatedUsd = kpis.escalated_usd ?? 0;
+  const hasWorkflowProgress =
+    (kpis.actioned_exceptions_count ?? 0) > 0 ||
+    underDisputeUsd > 0 ||
+    resolvedUsd > 0 ||
+    escalatedUsd > 0;
 
   return (
     <section
@@ -58,6 +66,17 @@ export function KpiStrip({
             </>
           )}
         </p>
+        {hasWorkflowProgress && (
+          <div className="border-t border-[#F1F5F9] pt-1.5 font-mono text-[11px] font-medium whitespace-nowrap text-[#475569] tabular-nums">
+            <span className="font-semibold text-[#059669]">{formatUsd(underDisputeUsd)}</span> under dispute ·{" "}
+            <span className="font-semibold text-[#0F172A]">{formatUsd(resolvedUsd)}</span> resolved
+            {escalatedUsd > 0 ? (
+              <>
+                {" "}· <span className="font-semibold text-[#E11D48]">{formatUsd(escalatedUsd)}</span> escalated
+              </>
+            ) : null}
+          </div>
+        )}
       </button>
 
       {/* KPI 2: SLA Breach Rate */}
