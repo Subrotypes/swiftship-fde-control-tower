@@ -128,9 +128,12 @@ def try_llm_polish_diagnosis(
         }
 
     prompt = (
-        "You are a Forward Deployed Engineer writing a concise 3-sentence plain-English root cause for a VP of Operations.\n"
-        "You MUST preserve every exact Order ID, Invoice ID, timestamp, and comma-formatted dollar figure (e.g. $2,280.00) verbatim from the reference summary and JSON facts below.\n"
-        "Keep every exact dollar value including invoiced_usd, contracted_rate_usd, and impact_usd unchanged. Do NOT invent or round any number.\n\n"
+        "You are a Forward Deployed Engineer writing 3 crisp, complete plain-English sentences for a VP of Operations.\n"
+        "Rules:\n"
+        "1. Preserve every exact Order ID, Invoice ID, UTC timestamp, and comma-formatted dollar figure (e.g. $2,280.00) verbatim.\n"
+        "2. Keep every exact dollar value from the facts (invoiced amount, contracted rate, exposure impact). Do NOT invent or round any number.\n"
+        "3. Use plain business English only — NEVER include code/JSON field names such as impact_usd, invoiced_usd, or contracted_rate_usd.\n"
+        "4. Always end with a complete sentence ending in a period.\n\n"
         f"REFERENCE SUMMARY:\n{fallback_text}\n\n"
         f"FACTS:\n{json.dumps(structured_context, indent=2)}"
     )
@@ -142,6 +145,7 @@ def try_llm_polish_diagnosis(
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {
                     "temperature": 0.1,
+                    "maxOutputTokens": 450,
                     "thinkingConfig": {"thinkingBudget": 0},
                 },
             },
@@ -149,7 +153,22 @@ def try_llm_polish_diagnosis(
         )
         resp.raise_for_status()
         data = resp.json()
-        candidate = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        cand0 = data["candidates"][0]
+        finish_reason = cand0.get("finishReason", "STOP")
+        candidate = cand0["content"]["parts"][0]["text"].strip()
+        leaked_field_names = ("impact_usd", "invoiced_usd", "contracted_rate_usd", "promised_ts", "delivered_ts")
+        if (
+            finish_reason == "MAX_TOKENS"
+            or not candidate.endswith((".", "!", "?"))
+            or any(tok in candidate for tok in leaked_field_names)
+        ):
+            fb_check = verify_text_grounding(fallback_text, conn)
+            return fallback_text, {
+                "engine": "deterministic_template_after_quality_guard",
+                "fallback_used": True,
+                "fallback_reason": f"LLM response incomplete or leaked field name ({finish_reason}); used verified template fallback.",
+                "grounding": fb_check,
+            }
         check = verify_text_grounding(candidate, conn)
         if check["passed"]:
             return candidate, {

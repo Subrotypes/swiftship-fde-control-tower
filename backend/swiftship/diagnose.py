@@ -275,7 +275,7 @@ def build_diagnosis_and_emails(conn: sqlite3.Connection) -> dict[str, Any]:
                 sort_keys=True,
             ).encode("utf-8")
         ).hexdigest()[:20]
-        cache_key = f"llm_diag_v1:{cache_sig}"
+        cache_key = f"llm_diag_v2:{cache_sig}"
 
         cached_entry = None
         if gemini_enabled:
