@@ -178,6 +178,39 @@ export default function App() {
     };
   }, [selectedOrderId, inspectMode, detailRefreshTick]);
 
+  const ordersList = dashboard?.orders ?? [];
+  const exceptionsList = dashboard?.exceptions ?? [];
+  const visibleOrders =
+    orderHealthFilter === "ALL"
+      ? ordersList
+      : orderHealthFilter === "orphan"
+      ? ordersList.filter((o) => !o.in_erp)
+      : ordersList.filter((o) => o.health_status === orderHealthFilter);
+
+  // Keep inspector selection valid across filter/mode transitions so panel never hangs
+  useEffect(() => {
+    if (!dashboard) return;
+    if (inspectMode === "orders") {
+      if (visibleOrders.length > 0) {
+        if (!selectedOrderId || !visibleOrders.some((o) => o.order_id === selectedOrderId)) {
+          setSelectedOrderId(visibleOrders[0].order_id);
+        }
+      } else if (selectedOrderId !== null) {
+        setSelectedOrderId(null);
+        setDetailLoading(false);
+      }
+    } else if (inspectMode === "exceptions") {
+      if (exceptionsList.length > 0) {
+        if (!selectedExceptionId || !exceptionsList.some((e) => e.exception_id === selectedExceptionId)) {
+          setSelectedExceptionId(exceptionsList[0].exception_id);
+        }
+      } else if (selectedExceptionId !== null) {
+        setSelectedExceptionId(null);
+        setDetailLoading(false);
+      }
+    }
+  }, [dashboard, inspectMode, visibleOrders, exceptionsList, selectedOrderId, selectedExceptionId]);
+
   const handleAction = async (
     exceptionId: string,
     action: "Approve Dispute" | "Mark Resolved" | "Escalate" | "Reopen",
@@ -296,41 +329,12 @@ export default function App() {
   const { summary, exceptions, orders = [], quarantine, diagnosis, audit_log, ingestion_runs, filter_options } =
     dashboard;
   const pendingQuarantine = quarantine.filter((q) => q.status === "pending").length;
-  const visibleOrders =
-    orderHealthFilter === "ALL"
-      ? orders
-      : orderHealthFilter === "orphan"
-      ? orders.filter((o) => !o.in_erp)
-      : orders.filter((o) => o.health_status === orderHealthFilter);
   const flaggedOrdersCount = orders.filter((o) => o.health_status === "flagged").length;
   const cleanOrdersCount = orders.filter((o) => o.health_status === "clean").length;
   const orphanOrdersCount = orders.filter((o) => !o.in_erp).length;
   const totalReconciledOrders =
     summary.funnel?.orders_reconciled ??
     summary.kpis.total_orders_count + (summary.kpis.orphan_orders_count ?? 0);
-
-  // Keep inspector selection valid across filter/mode transitions so panel never hangs
-  useEffect(() => {
-    if (inspectMode === "orders") {
-      if (visibleOrders.length > 0) {
-        if (!selectedOrderId || !visibleOrders.some((o) => o.order_id === selectedOrderId)) {
-          setSelectedOrderId(visibleOrders[0].order_id);
-        }
-      } else if (selectedOrderId !== null) {
-        setSelectedOrderId(null);
-        setDetailLoading(false);
-      }
-    } else if (inspectMode === "exceptions") {
-      if (exceptions.length > 0) {
-        if (!selectedExceptionId || !exceptions.some((e) => e.exception_id === selectedExceptionId)) {
-          setSelectedExceptionId(exceptions[0].exception_id);
-        }
-      } else if (selectedExceptionId !== null) {
-        setSelectedExceptionId(null);
-        setDetailLoading(false);
-      }
-    }
-  }, [inspectMode, visibleOrders, exceptions, selectedOrderId, selectedExceptionId]);
 
   const activeTypeTokens =
     typeFilter === "ALL"
