@@ -8,6 +8,7 @@ from typing import Any
 
 from swiftship.config import CARRIER_METADATA
 from swiftship.grounding import try_llm_polish_diagnosis, verify_text_grounding
+from swiftship.reconcile import format_raw_currency_amount
 
 
 def _resolve_order_amounts(
@@ -88,7 +89,7 @@ def _format_root_cause_template(exc: dict[str, Any], order: dict[str, Any] | Non
         return (
             f"Order {oid} for {tier} customer {customer} (promised {promised_ts}) was overbilled by {carrier_name} on "
             f"invoice {target_inv_id} dated {inv_ts}. {carrier_name} billed ${target_inv_amt:,.2f} "
-            f"({details.get('raw_currency', 'USD')} {details.get('raw_amount', '')}) against the contracted rate of "
+            f"({format_raw_currency_amount(details.get('raw_currency', 'USD'), details.get('raw_amount', ''))}) against the contracted rate of "
             f"${contracted:,.2f} (tolerance threshold ${tolerance_usd:,.2f}), creating a ${impact:,.2f} overcharge delta. "
             f"Next step: short-pay {target_inv_id} to ${contracted:,.2f} and send the formal dispute notice."
         )

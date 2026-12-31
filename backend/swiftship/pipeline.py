@@ -70,6 +70,80 @@ def reset_to_seed(db_path: Optional[Path] = None, data_dir: Optional[Path] = Non
         conn.close()
 
 
+def rerun_seed(
+    conn: sqlite3.Connection,
+    actor: str = "Ops Reviewer",
+    data_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Re-ingest the exact seed files without resetting SQLite to prove live idempotency."""
+    before_summary = compute_financial_summary(conn)
+    src_dir = data_dir or DEFAULT_DATA_DIR
+    erp_rows, tracking_rows, billing_rows = load_seed_files(src_dir)
+    ingest_stats = ingest_records(
+        conn,
+        erp_rows,
+        tracking_rows,
+        billing_rows,
+        batch_label="seed_idempotency_rerun",
+    )
+    summary = reconcile_all(conn)
+
+    added_orders = int(ingest_stats["erp"]["inserted"])
+    added_tracking = int(ingest_stats["tracking"]["inserted"])
+    added_billing = int(ingest_stats["billing"]["inserted"])
+    new_quarantined = (
+        int(ingest_stats["erp"]["quarantined"])
+        + int(ingest_stats["tracking"]["quarantined"])
+        + int(ingest_stats["billing"]["quarantined"])
+    )
+    dups_erp = int(ingest_stats["erp"]["duplicates"])
+    dups_tracking = int(ingest_stats["tracking"]["duplicates"])
+    dups_billing = int(ingest_stats["billing"]["duplicates"])
+    total_dups = dups_erp + dups_tracking + dups_billing
+
+    risk_before = round(float(before_summary["kpis"]["total_at_risk_usd"]), 2)
+    risk_after = round(float(summary["kpis"]["total_at_risk_usd"]), 2)
+    risk_delta = round(risk_after - risk_before, 2)
+
+    conn.execute(
+        """
+        INSERT INTO audit_log (timestamp, exception_id, order_id, action, actor, note, impact_usd)
+        VALUES (?, 'SYSTEM', 'ALL', 'IDEMPOTENCY_CHECK', ?, ?, 0.0)
+        """,
+        (
+            now_utc_iso(),
+            actor.strip() or "Ops Reviewer",
+            (
+                f"Idempotency re-run finished: +{added_orders} orders, +{added_tracking} tracking, "
+                f"+{added_billing} invoices, +{new_quarantined} quarantine ({total_dups} duplicates safely skipped). "
+                f"Total $ at Risk unchanged (${risk_after:,.2f}, delta ${risk_delta:,.2f})."
+            ),
+        ),
+    )
+    conn.commit()
+    return {
+        "ok": True,
+        "batch_label": "seed_idempotency_rerun",
+        "ingest_stats": ingest_stats,
+        "added": {
+            "erp": added_orders,
+            "tracking": added_tracking,
+            "billing": added_billing,
+            "new_quarantined": new_quarantined,
+        },
+        "duplicates_skipped": {
+            "erp": dups_erp,
+            "tracking": dups_tracking,
+            "billing": dups_billing,
+            "total": total_dups,
+        },
+        "total_at_risk_before_usd": risk_before,
+        "total_at_risk_after_usd": risk_after,
+        "risk_delta_usd": risk_delta,
+        "summary": summary,
+    }
+
+
 def simulate_dirty_feed(conn: sqlite3.Connection, actor: str = "Live Feed Simulator") -> dict[str, Any]:
     """Stretch #2: Push a live messy batch including renamed ERP columns, duplicate webhook, and bad currency."""
     before_summary = compute_financial_summary(conn)

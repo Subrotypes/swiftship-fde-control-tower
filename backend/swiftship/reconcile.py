@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -51,6 +52,24 @@ def _effective_as_of(conn: sqlite3.Connection) -> datetime:
         if max_dt > DEFAULT_AS_OF_DT:
             return max_dt
     return DEFAULT_AS_OF_DT
+
+
+_LEADING_CURRENCY_RE = re.compile(
+    r"^(?:US\$|RS\.?|INR|USD|EUR|GBP|CAD|\$|€|£|₹)\s*",
+    re.IGNORECASE,
+)
+
+
+def format_raw_currency_amount(raw_currency: Any, raw_amount: Any) -> str:
+    """Format raw currency + amount cleanly without duplicating leading currency prefixes."""
+    ccy = str(raw_currency or "USD").strip().upper() or "USD"
+    amt_text = str(raw_amount or "").strip()
+    while True:
+        stripped = _LEADING_CURRENCY_RE.sub("", amt_text).strip()
+        if stripped == amt_text:
+            break
+        amt_text = stripped
+    return f"{ccy} {amt_text}".strip() if amt_text else ccy
 
 
 def _carrier_display_name(carrier_code: Optional[str]) -> str:
@@ -427,7 +446,7 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
                         tier_flag=tier,
                         impact_usd=overcharge_amt,
                         summary=(
-                            f"Invoice {inv_id} charged ${inv_amt:,.2f} ({inv['raw_currency']} {inv['raw_amount']}) "
+                            f"Invoice {inv_id} charged ${inv_amt:,.2f} ({format_raw_currency_amount(inv['raw_currency'], inv['raw_amount'])}) "
                             f"vs contracted ${contracted:,.2f} (+${overcharge_amt:,.2f} above ${tolerance_usd:,.2f} tolerance)."
                         ),
                         details={
@@ -482,6 +501,7 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
                 )
         elif evts:
             latest_evt = evts[-1]
+            evt_word = "event" if len(evts) == 1 else "events"
             # Unmatched carrier movement creates unbilled / disputed freight liability reserve
             add_exception(
                 exception_id=f"EXC-ORPHAN-TRK-{oid}",
@@ -492,7 +512,7 @@ def reconcile_all(conn: sqlite3.Connection) -> dict[str, Any]:
                 tier_flag="Orphan",
                 impact_usd=ORPHAN_TRACKING_FLAT_LIABILITY_USD,
                 summary=(
-                    f"{len(evts)} carrier tracking event(s) for unknown order {oid} "
+                    f"{len(evts)} carrier tracking {evt_word} for unknown order {oid} "
                     f"(latest: {latest_evt['status']} at {latest_evt['event_ts']}) with no ERP order "
                     f"(${ORPHAN_TRACKING_FLAT_LIABILITY_USD:,.2f} fixed orphan reserve)."
                 ),
@@ -754,6 +774,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     run_agg = conn.execute(
         """
         SELECT COUNT(*) AS run_count,
+               SUM(CASE WHEN batch_label = 'seed_idempotency_rerun' THEN 1 ELSE 0 END) AS rerun_count,
                COALESCE(SUM(erp_total), 0) AS erp_total,
                COALESCE(SUM(erp_inserted), 0) AS erp_inserted,
                COALESCE(SUM(erp_duplicates), 0) AS erp_duplicates,
@@ -767,6 +788,16 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
                COALESCE(SUM(billing_duplicates), 0) AS billing_duplicates,
                COALESCE(SUM(billing_quarantined), 0) AS billing_quarantined
         FROM ingestion_runs
+        """
+    ).fetchone()
+    replay_dup_agg = conn.execute(
+        """
+        SELECT
+          SUM(CASE WHEN note LIKE 'Fixed & replayed ERP record (duplicate)%' THEN 1 ELSE 0 END) AS erp_replay_dups,
+          SUM(CASE WHEN note LIKE 'Fixed & replayed TRACKING record (duplicate)%' THEN 1 ELSE 0 END) AS trk_replay_dups,
+          SUM(CASE WHEN note LIKE 'Fixed & replayed BILLING record (duplicate)%' THEN 1 ELSE 0 END) AS bill_replay_dups
+        FROM audit_log
+        WHERE action = 'QUARANTINE_REPLAYED'
         """
     ).fetchone()
     q_agg = conn.execute(
@@ -786,34 +817,83 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     inv_loaded_cnt = int(conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0] or 0)
     cancelled_orders = max(0, total_orders - active_orders)
 
-    funnel = {
+    erp_raw_received = int(run_agg["erp_total"] or 0)
+    erp_dups = int(run_agg["erp_duplicates"] or 0) + int(replay_dup_agg["erp_replay_dups"] or 0)
+    erp_pending_q = int(q_agg["erp_pending"] or 0)
+    erp_replayed_q = int(q_agg["erp_replayed"] or 0)
+
+    trk_raw_received = int(run_agg["tracking_total"] or 0)
+    trk_dups = int(run_agg["tracking_duplicates"] or 0) + int(replay_dup_agg["trk_replay_dups"] or 0)
+    trk_pending_q = int(q_agg["tracking_pending"] or 0)
+    trk_replayed_q = int(q_agg["tracking_replayed"] or 0)
+
+    bill_raw_received = int(run_agg["billing_total"] or 0)
+    bill_dups = int(run_agg["billing_duplicates"] or 0) + int(replay_dup_agg["bill_replay_dups"] or 0)
+    bill_pending_q = int(q_agg["billing_pending"] or 0)
+    bill_replayed_q = int(q_agg["billing_replayed"] or 0)
+
+    cumulative_funnel = {
         "run_count": int(run_agg["run_count"] or 0),
-        "erp_raw_total": int(run_agg["erp_total"] or 0),
+        "idempotency_rerun_count": int(run_agg["rerun_count"] or 0),
+        "erp": {
+            "raw_received": erp_raw_received,
+            "loaded": total_orders,
+            "active": active_orders,
+            "cancelled": cancelled_orders,
+            "duplicates": erp_dups,
+            "active_quarantine": erp_pending_q,
+            "replayed": erp_replayed_q,
+        },
+        "tracking": {
+            "raw_received": trk_raw_received,
+            "loaded": trk_loaded_cnt,
+            "duplicates": trk_dups,
+            "active_quarantine": trk_pending_q,
+            "replayed": trk_replayed_q,
+        },
+        "billing": {
+            "raw_received": bill_raw_received,
+            "loaded": inv_loaded_cnt,
+            "duplicates": bill_dups,
+            "active_quarantine": bill_pending_q,
+            "replayed": bill_replayed_q,
+        },
+        "orders_orphan": orphan_orders_count,
+        "orders_reconciled": total_orders + orphan_orders_count,
+        "total_quarantine_pending": erp_pending_q + trk_pending_q + bill_pending_q,
+        "total_quarantine_replayed": erp_replayed_q + trk_replayed_q + bill_replayed_q,
+    }
+
+    funnel = {
+        "run_count": cumulative_funnel["run_count"],
+        "erp_raw_total": erp_raw_received,
         "erp_inserted_runs": int(run_agg["erp_inserted"] or 0),
-        "erp_duplicates": int(run_agg["erp_duplicates"] or 0),
+        "erp_duplicates": erp_dups,
         "erp_quarantined_runs": int(run_agg["erp_quarantined"] or 0),
         "orders_valid_loaded": total_orders,
         "orders_active": active_orders,
         "orders_cancelled": cancelled_orders,
         "orders_orphan": orphan_orders_count,
         "orders_reconciled": total_orders + orphan_orders_count,
-        "tracking_raw_total": int(run_agg["tracking_total"] or 0),
+        "tracking_raw_total": trk_raw_received,
         "tracking_loaded": trk_loaded_cnt,
-        "tracking_duplicates": int(run_agg["tracking_duplicates"] or 0),
+        "tracking_duplicates": trk_dups,
         "tracking_quarantined_runs": int(run_agg["tracking_quarantined"] or 0),
-        "billing_raw_total": int(run_agg["billing_total"] or 0),
+        "billing_raw_total": bill_raw_received,
         "billing_loaded": inv_loaded_cnt,
-        "billing_duplicates": int(run_agg["billing_duplicates"] or 0),
+        "billing_duplicates": bill_dups,
         "billing_quarantined_runs": int(run_agg["billing_quarantined"] or 0),
-        "quarantine_pending": int(q_agg["pending_total"] or 0),
-        "quarantine_replayed": int(q_agg["replayed_total"] or 0),
-        "quarantine_total": int(q_agg["pending_total"] or 0) + int(q_agg["replayed_total"] or 0),
-        "erp_pending": int(q_agg["erp_pending"] or 0),
-        "erp_replayed": int(q_agg["erp_replayed"] or 0),
-        "tracking_pending": int(q_agg["tracking_pending"] or 0),
-        "tracking_replayed": int(q_agg["tracking_replayed"] or 0),
-        "billing_pending": int(q_agg["billing_pending"] or 0),
-        "billing_replayed": int(q_agg["billing_replayed"] or 0),
+        "quarantine_pending": cumulative_funnel["total_quarantine_pending"],
+        "quarantine_replayed": cumulative_funnel["total_quarantine_replayed"],
+        "quarantine_total": (
+            cumulative_funnel["total_quarantine_pending"] + cumulative_funnel["total_quarantine_replayed"]
+        ),
+        "erp_pending": erp_pending_q,
+        "erp_replayed": erp_replayed_q,
+        "tracking_pending": trk_pending_q,
+        "tracking_replayed": trk_replayed_q,
+        "billing_pending": bill_pending_q,
+        "billing_replayed": bill_replayed_q,
     }
 
     return {
@@ -835,6 +915,7 @@ def compute_financial_summary(conn: sqlite3.Connection) -> dict[str, Any]:
             "standard_sla_usd": float(sla_row["std_usd"] or 0.0),
         },
         "funnel": funnel,
+        "cumulative_funnel": cumulative_funnel,
         "valuation_rules": {
             "billing_tolerance_fixed_usd": BILLING_TOLERANCE_FIXED_USD,
             "billing_tolerance_pct": BILLING_TOLERANCE_PCT,

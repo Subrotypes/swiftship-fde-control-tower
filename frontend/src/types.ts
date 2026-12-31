@@ -205,11 +205,34 @@ export interface ValuationRules {
   orphan_tracking_rule: string;
 }
 
+export interface CumulativeFeedBucket {
+  raw_received: number;
+  loaded: number;
+  active?: number;
+  cancelled?: number;
+  duplicates: number;
+  active_quarantine: number;
+  replayed: number;
+}
+
+export interface CumulativeFunnel {
+  run_count: number;
+  idempotency_rerun_count: number;
+  erp: CumulativeFeedBucket;
+  tracking: CumulativeFeedBucket;
+  billing: CumulativeFeedBucket;
+  orders_orphan: number;
+  orders_reconciled: number;
+  total_quarantine_pending: number;
+  total_quarantine_replayed: number;
+}
+
 export interface DashboardPayload {
   summary: {
     as_of_utc: string;
     kpis: Kpis;
     funnel?: IngestionFunnel;
+    cumulative_funnel?: CumulativeFunnel;
     valuation_rules?: ValuationRules;
     by_exception_type: TypeBreakdown[];
     by_carrier: CarrierBreakdown[];

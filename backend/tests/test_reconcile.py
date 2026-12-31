@@ -164,3 +164,63 @@ def test_cross_carrier_invoice_flags_mismatch_and_routes_dispute_to_billing_carr
     assert "INV-CROSS-1003" not in disputes_by_code["SWIFTLINE_CARGO"]["body"]
     assert disputes_by_code["APEX_FREIGHT"]["grounding"]["passed"] is True
     assert disputes_by_code["SWIFTLINE_CARGO"]["grounding"]["passed"] is True
+
+
+def test_clean_summary_text_formatting_and_funnel_replay_rerun(tmp_path):
+    from swiftship.db import get_connection
+    from swiftship.ingest import replay_quarantine_record
+    from swiftship.pipeline import rerun_seed, reset_to_seed, simulate_dirty_feed
+    from swiftship.reconcile import reconcile_all
+
+    db_path = tmp_path / "funnel_verify.db"
+    reset_to_seed(db_path)
+    conn = get_connection(db_path)
+    try:
+        # Zero INR INR or event(s) text leaks
+        summaries = [r["summary"] for r in conn.execute("SELECT summary FROM exceptions").fetchall()]
+        assert all("INR INR" not in s for s in summaries)
+        assert all("event(s)" not in s for s in summaries)
+        assert any("INR 125,000" in s for s in summaries)
+
+        def assert_funnel_invariants(summary_obj):
+            cf = summary_obj["cumulative_funnel"]
+            assert cf["tracking"]["loaded"] == conn.execute("SELECT COUNT(*) FROM tracking_events").fetchone()[0]
+            assert cf["billing"]["loaded"] == conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0]
+            assert cf["erp"]["loaded"] == conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+            for feed in ("erp", "tracking", "billing"):
+                b = cf[feed]
+                assert b["raw_received"] == b["loaded"] + b["duplicates"] + b["active_quarantine"]
+
+        assert_funnel_invariants(compute_financial_summary(conn))
+
+        # Dirty Feed #1
+        simulate_dirty_feed(conn)
+        assert_funnel_invariants(compute_financial_summary(conn))
+
+        # Replay ORD-2901 (ERP) and INV-BAD-1 (Billing) -> verify duplicate +$920 intact and funnel exact
+        q_rows = {r["record_key"]: dict(r) for r in conn.execute("SELECT * FROM quarantine WHERE status='pending'").fetchall()}
+        import json as _json
+        p_erp = _json.loads(q_rows["ORD-2901"]["raw_payload_json"])
+        p_erp["carrier"] = "APEX_FREIGHT"
+        r1 = replay_quarantine_record(conn, q_rows["ORD-2901"]["quarantine_id"], p_erp)
+        assert r1["ok"] is True
+
+        p_bill = _json.loads(q_rows["INV-BAD-1"]["raw_payload_json"])
+        p_bill["ccy"] = "USD"
+        r2 = replay_quarantine_record(conn, q_rows["INV-BAD-1"]["quarantine_id"], p_bill)
+        assert r2["ok"] is True
+
+        after_replay = reconcile_all(conn)
+        assert_funnel_invariants(after_replay)
+        inv_bad_exc = conn.execute(
+            "SELECT * FROM exceptions WHERE exception_id = 'EXC-BILL-DUP-ORD-2001-INV-BAD-1'"
+        ).fetchone()
+        assert inv_bad_exc is not None and float(inv_bad_exc["impact_usd"]) == 920.0
+
+        # Idempotency Re-run WITHOUT wipe
+        rerun_res = rerun_seed(conn)
+        assert rerun_res["added"] == {"erp": 0, "tracking": 0, "billing": 0, "new_quarantined": 0}
+        assert rerun_res["risk_delta_usd"] == 0.0
+        assert_funnel_invariants(rerun_res["summary"])
+    finally:
+        conn.close()

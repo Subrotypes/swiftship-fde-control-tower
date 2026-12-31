@@ -8,7 +8,7 @@ interface HandoverPreviewTabProps {
 }
 
 export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabProps) {
-  const { kpis, funnel, valuation_rules, top_3_fixes, by_exception_type, by_carrier } = summary;
+  const { kpis, funnel, cumulative_funnel, valuation_rules, top_3_fixes, by_exception_type, by_carrier } = summary;
   const recoverableTotal = top_3_fixes.reduce((acc, f) => acc + f.savings_usd, 0);
 
   // Compute dynamic footer totals directly from the table rows so Total Reconciled never diverges
@@ -21,19 +21,53 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
     by_carrier.reduce((acc, c) => acc + c.total_usd, 0).toFixed(2)
   );
 
-  // Pull exact SQL-computed cumulative funnel counts so Audit & Runs, Overview, and 30-Day Plan match 100%
-  const erpRawTotal = funnel?.erp_raw_total ?? runs.reduce((acc, r) => acc + r.erp_total, 0);
-  const erpDuplicates = funnel?.erp_duplicates ?? runs.reduce((acc, r) => acc + r.erp_duplicates, 0);
-  const erpPendingHeld = funnel?.erp_pending ?? runs.reduce((acc, r) => acc + r.erp_quarantined, 0);
-  const totalQuarantinePending = funnel?.quarantine_pending ?? kpis.quarantined_records_count;
-  const totalQuarantineReplayed = funnel?.quarantine_replayed ?? 0;
-  const trkRawTotal = funnel?.tracking_raw_total ?? runs.reduce((acc, r) => acc + r.tracking_total, 0);
-  const trkLoaded = funnel?.tracking_loaded ?? runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
-  const billRawTotal = funnel?.billing_raw_total ?? runs.reduce((acc, r) => acc + r.billing_total, 0);
-  const billLoaded = funnel?.billing_loaded ?? runs.reduce((acc, r) => acc + r.billing_inserted, 0);
+  // Pull exclusively from backend summary.cumulative_funnel so 30-Day Plan and Audit & Runs match 100% verbatim
+  const erpRawTotal =
+    cumulative_funnel?.erp.raw_received ??
+    funnel?.erp_raw_total ??
+    runs.reduce((acc, r) => acc + r.erp_total, 0);
+  const erpLoaded = cumulative_funnel?.erp.loaded ?? kpis.total_orders_count;
+  const erpActive = cumulative_funnel?.erp.active ?? kpis.active_orders_count;
   const cancelledOrdersCount =
-    funnel?.orders_cancelled ?? Math.max(0, kpis.total_orders_count - kpis.active_orders_count);
-  const totalReconciledOrders = funnel?.orders_reconciled ?? kpis.total_orders_count + (kpis.orphan_orders_count ?? 0);
+    cumulative_funnel?.erp.cancelled ??
+    funnel?.orders_cancelled ??
+    Math.max(0, erpLoaded - erpActive);
+  const erpDuplicates =
+    cumulative_funnel?.erp.duplicates ??
+    funnel?.erp_duplicates ??
+    runs.reduce((acc, r) => acc + r.erp_duplicates, 0);
+  const erpPendingHeld =
+    cumulative_funnel?.erp.active_quarantine ??
+    funnel?.erp_pending ??
+    runs.reduce((acc, r) => acc + r.erp_quarantined, 0);
+  const totalQuarantinePending =
+    cumulative_funnel?.total_quarantine_pending ??
+    funnel?.quarantine_pending ??
+    kpis.quarantined_records_count;
+  const totalQuarantineReplayed =
+    cumulative_funnel?.total_quarantine_replayed ?? funnel?.quarantine_replayed ?? 0;
+
+  const trkRawTotal =
+    cumulative_funnel?.tracking.raw_received ??
+    funnel?.tracking_raw_total ??
+    runs.reduce((acc, r) => acc + r.tracking_total, 0);
+  const trkLoaded =
+    cumulative_funnel?.tracking.loaded ??
+    funnel?.tracking_loaded ??
+    runs.reduce((acc, r) => acc + r.tracking_inserted, 0);
+
+  const billRawTotal =
+    cumulative_funnel?.billing.raw_received ??
+    funnel?.billing_raw_total ??
+    runs.reduce((acc, r) => acc + r.billing_total, 0);
+  const billLoaded =
+    cumulative_funnel?.billing.loaded ??
+    funnel?.billing_loaded ??
+    runs.reduce((acc, r) => acc + r.billing_inserted, 0);
+
+  const orphanOrderCount = cumulative_funnel?.orders_orphan ?? kpis.orphan_orders_count ?? 0;
+  const totalReconciledOrders =
+    cumulative_funnel?.orders_reconciled ?? funnel?.orders_reconciled ?? erpLoaded + orphanOrderCount;
 
   return (
     <div className="print-sheet mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8">
@@ -84,11 +118,11 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           </span>{" "}
           raw ERP rows →{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-            {kpis.total_orders_count}
+            {erpLoaded}
           </span>{" "}
           valid loaded ERP orders (
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-            {kpis.active_orders_count}
+            {erpActive}
           </span>{" "}
           active +{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
@@ -101,7 +135,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           pending ERP quarantine, {totalQuarantinePending} active quarantined across all feeds
           {totalQuarantineReplayed > 0 ? `, ${totalQuarantineReplayed} replayed` : ""}) +{" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-            {kpis.orphan_orders_count ?? 0}
+            {orphanOrderCount}
           </span>{" "}
           unique orphan Order IDs ={" "}
           <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
@@ -126,7 +160,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               By Problem Category ({categorySumCount} issues)
             </div>
@@ -150,7 +184,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
             </table>
           </div>
 
-          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               By Carrier ({by_carrier.length} carriers)
             </div>
@@ -177,7 +211,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
 
         <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-3">
           {top_3_fixes.map((f) => (
-            <div key={f.key} className="rounded-[8px] border border-[#E2E8F0] bg-white p-4">
+            <div key={f.key} className="print-card rounded-[8px] border border-[#E2E8F0] bg-white p-4">
               <div className="flex items-center justify-between font-mono text-[12px] font-semibold text-[#64748B] tabular-nums">
                 <span>FIX #{f.rank}</span>
                 <span>{f.exception_count} issues</span>

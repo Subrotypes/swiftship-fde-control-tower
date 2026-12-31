@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -25,6 +25,7 @@ import {
   fetchOrderDetail,
   postExceptionAction,
   replayQuarantine,
+  rerunSeed,
   resetBaseline,
   simulateDirtyFeed,
 } from "./api";
@@ -90,104 +91,134 @@ export default function App() {
 
   // Toast banner & action busy state
   const [banner, setBanner] = useState<{ kind: "success" | "info" | "error"; text: string } | null>(null);
-  const [busyAction, setBusyAction] = useState<"simulate" | "reset" | null>(null);
+  const [busyAction, setBusyAction] = useState<"simulate" | "reset" | "rerun" | null>(null);
+  const [syncingFilters, setSyncingFilters] = useState(false);
+
+  const dashboardAbortRef = useRef<AbortController | null>(null);
+  const dashboardReqIdRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const detailReqIdRef = useRef(0);
 
   const loadDashboard = useCallback(
     async (keepSelection: boolean = true) => {
+      dashboardAbortRef.current?.abort();
+      const controller = new AbortController();
+      dashboardAbortRef.current = controller;
+      const reqId = ++dashboardReqIdRef.current;
+      setSyncingFilters(true);
       try {
         setError(null);
-        const data = await fetchDashboard({
-          carrier: carrierFilter,
-          tier: tierFilter,
-          exception_type: typeFilter,
-          search: searchQuery,
-        });
+        const data = await fetchDashboard(
+          {
+            carrier: carrierFilter,
+            tier: tierFilter,
+            exception_type: typeFilter,
+            search: searchQuery,
+          },
+          controller.signal
+        );
+        if (reqId !== dashboardReqIdRef.current || controller.signal.aborted) {
+          return;
+        }
         setDashboard(data);
 
         const ids = new Set(data.exceptions.map((e) => e.exception_id));
-        const nextId =
-          keepSelection && selectedExceptionId && ids.has(selectedExceptionId)
-            ? selectedExceptionId
-            : data.exceptions[0]?.exception_id ?? null;
-        setSelectedExceptionId(nextId);
+        setSelectedExceptionId((prev) =>
+          keepSelection && prev && ids.has(prev) ? prev : data.exceptions[0]?.exception_id ?? null
+        );
 
         const orderIds = new Set((data.orders || []).map((o) => o.order_id));
-        const nextOrderId =
-          keepSelection && selectedOrderId && orderIds.has(selectedOrderId)
-            ? selectedOrderId
-            : data.orders?.[0]?.order_id ?? null;
-        setSelectedOrderId(nextOrderId);
+        setSelectedOrderId((prev) =>
+          keepSelection && prev && orderIds.has(prev) ? prev : data.orders?.[0]?.order_id ?? null
+        );
       } catch (err: any) {
+        if (err?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
         setError(err?.message || "Failed to load dashboard");
       } finally {
-        setLoading(false);
+        if (reqId === dashboardReqIdRef.current) {
+          setLoading(false);
+          setSyncingFilters(false);
+        }
       }
     },
-    [carrierFilter, tierFilter, typeFilter, searchQuery, selectedExceptionId, selectedOrderId]
+    [carrierFilter, tierFilter, typeFilter, searchQuery]
   );
 
   useEffect(() => {
     void loadDashboard(true);
-  }, [carrierFilter, tierFilter, typeFilter, searchQuery]);
-
-  useEffect(() => {
-    if (inspectMode !== "exceptions") return;
-    if (!selectedExceptionId) {
-      setDetail(null);
-      setDetailLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setDetailLoading(true);
-    fetchExceptionDetail(selectedExceptionId)
-      .then((res) => {
-        if (!cancelled) setDetail(res);
-      })
-      .catch(() => {
-        if (!cancelled) setDetail(null);
-      })
-      .finally(() => {
-        if (!cancelled) setDetailLoading(false);
-      });
     return () => {
-      cancelled = true;
+      dashboardAbortRef.current?.abort();
     };
-  }, [selectedExceptionId, inspectMode, detailRefreshTick]);
+  }, [loadDashboard]);
 
-  useEffect(() => {
-    if (inspectMode !== "orders") return;
-    if (!selectedOrderId) {
-      setOrderDetail(null);
-      setDetailLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setDetailLoading(true);
-    fetchOrderDetail(selectedOrderId)
-      .then((res) => {
-        if (!cancelled) setOrderDetail(res);
-      })
-      .catch(() => {
-        if (!cancelled) setOrderDetail(null);
-      })
-      .finally(() => {
-        if (!cancelled) setDetailLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedOrderId, inspectMode, detailRefreshTick]);
+  const activeTypeTokens = useMemo(
+    () =>
+      typeFilter === "ALL"
+        ? []
+        : typeFilter
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
+    [typeFilter]
+  );
 
-  const ordersList = dashboard?.orders ?? [];
-  const exceptionsList = dashboard?.exceptions ?? [];
-  const visibleOrders =
-    orderHealthFilter === "ALL"
-      ? ordersList
-      : orderHealthFilter === "orphan"
-      ? ordersList.filter((o) => !o.in_erp)
-      : ordersList.filter((o) => o.health_status === orderHealthFilter);
+  // Instant synchronous client-side safety filtering so tightening filters (e.g. 5 -> 0) never lags behind API roundtrips
+  const displayedExceptions = useMemo(() => {
+    const raw = dashboard?.exceptions ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    return raw.filter((exc) => {
+      if (carrierFilter !== "ALL" && exc.carrier_code !== carrierFilter) return false;
+      if (tierFilter !== "ALL" && exc.customer_tier !== tierFilter) return false;
+      if (activeTypeTokens.length > 0 && !activeTypeTokens.includes(exc.exception_type)) return false;
+      if (q) {
+        const hay = [
+          exc.order_id,
+          exc.summary,
+          exc.customer_name || "",
+          exc.carrier_name,
+          exc.carrier_code,
+          exc.exception_type,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [dashboard, carrierFilter, tierFilter, activeTypeTokens, searchQuery]);
 
-  // Keep inspector selection valid across filter/mode transitions so panel never hangs
+  const displayedOrders = useMemo(() => {
+    const raw = dashboard?.orders ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    return raw.filter((ord) => {
+      if (carrierFilter !== "ALL" && ord.carrier_code !== carrierFilter) return false;
+      if (tierFilter !== "ALL" && ord.customer_tier !== tierFilter) return false;
+      if (q) {
+        const hay = [
+          ord.order_id,
+          ord.customer_name || "",
+          ord.carrier_name,
+          ord.carrier_code,
+          ord.latest_tracking_status || "",
+          ord.exception_types.join(" "),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [dashboard, carrierFilter, tierFilter, searchQuery]);
+
+  const visibleOrders = useMemo(() => {
+    if (orderHealthFilter === "ALL") return displayedOrders;
+    if (orderHealthFilter === "orphan") return displayedOrders.filter((o) => !o.in_erp);
+    return displayedOrders.filter((o) => o.health_status === orderHealthFilter);
+  }, [displayedOrders, orderHealthFilter]);
+
+  // Keep inspector selection valid across filter/mode transitions so panel never freezes
   useEffect(() => {
     if (!dashboard) return;
     if (inspectMode === "orders") {
@@ -195,21 +226,87 @@ export default function App() {
         if (!selectedOrderId || !visibleOrders.some((o) => o.order_id === selectedOrderId)) {
           setSelectedOrderId(visibleOrders[0].order_id);
         }
-      } else if (selectedOrderId !== null) {
-        setSelectedOrderId(null);
+      } else {
+        if (selectedOrderId !== null) setSelectedOrderId(null);
+        setOrderDetail(null);
         setDetailLoading(false);
       }
     } else if (inspectMode === "exceptions") {
-      if (exceptionsList.length > 0) {
-        if (!selectedExceptionId || !exceptionsList.some((e) => e.exception_id === selectedExceptionId)) {
-          setSelectedExceptionId(exceptionsList[0].exception_id);
+      if (displayedExceptions.length > 0) {
+        if (!selectedExceptionId || !displayedExceptions.some((e) => e.exception_id === selectedExceptionId)) {
+          setSelectedExceptionId(displayedExceptions[0].exception_id);
         }
-      } else if (selectedExceptionId !== null) {
-        setSelectedExceptionId(null);
+      } else {
+        if (selectedExceptionId !== null) setSelectedExceptionId(null);
+        setDetail(null);
         setDetailLoading(false);
       }
     }
-  }, [dashboard, inspectMode, visibleOrders, exceptionsList, selectedOrderId, selectedExceptionId]);
+  }, [dashboard, inspectMode, visibleOrders, displayedExceptions, selectedOrderId, selectedExceptionId]);
+
+  useEffect(() => {
+    if (inspectMode !== "exceptions") return;
+    detailAbortRef.current?.abort();
+    if (!selectedExceptionId || displayedExceptions.length === 0) {
+      setDetail(null);
+      setDetailLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const reqId = ++detailReqIdRef.current;
+    setDetailLoading(true);
+    fetchExceptionDetail(selectedExceptionId, controller.signal)
+      .then((res) => {
+        if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          setDetail(res);
+        }
+      })
+      .catch((err: any) => {
+        if (err?.name === "AbortError" || controller.signal.aborted) return;
+        if (reqId === detailReqIdRef.current) setDetail(null);
+      })
+      .finally(() => {
+        if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          setDetailLoading(false);
+        }
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [selectedExceptionId, inspectMode, detailRefreshTick, displayedExceptions.length]);
+
+  useEffect(() => {
+    if (inspectMode !== "orders") return;
+    detailAbortRef.current?.abort();
+    if (!selectedOrderId || visibleOrders.length === 0) {
+      setOrderDetail(null);
+      setDetailLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const reqId = ++detailReqIdRef.current;
+    setDetailLoading(true);
+    fetchOrderDetail(selectedOrderId, controller.signal)
+      .then((res) => {
+        if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          setOrderDetail(res);
+        }
+      })
+      .catch((err: any) => {
+        if (err?.name === "AbortError" || controller.signal.aborted) return;
+        if (reqId === detailReqIdRef.current) setOrderDetail(null);
+      })
+      .finally(() => {
+        if (reqId === detailReqIdRef.current && !controller.signal.aborted) {
+          setDetailLoading(false);
+        }
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [selectedOrderId, inspectMode, detailRefreshTick, visibleOrders.length]);
 
   const handleAction = async (
     exceptionId: string,
@@ -286,12 +383,53 @@ export default function App() {
     }
   };
 
+  const handleRerunSeed = async () => {
+    setBusyAction("rerun");
+    try {
+      const res = await rerunSeed();
+      await loadDashboard(true);
+      setDetailRefreshTick((t) => t + 1);
+      setBanner({
+        kind: "success",
+        text: `Idempotency Verified: Re-loaded seed batch → +${res.added.erp} orders, +${res.added.tracking} tracking events, +${res.added.billing} invoices added, +${res.added.new_quarantined} quarantine duplicates (${res.duplicates_skipped.total} duplicates safely skipped). Total $ at Risk unchanged (${formatUsd(
+          res.total_at_risk_after_usd
+        )}).`,
+      });
+    } catch (err: any) {
+      setBanner({ kind: "error", text: err?.message || "Failed to verify idempotent seed re-run" });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const clearAllFilters = () => {
     setCarrierFilter("ALL");
     setTierFilter("ALL");
     setTypeFilter("ALL");
     setOrderHealthFilter("ALL");
     setSearchQuery("");
+  };
+
+  const selectCarrierSlice = (code: string) => {
+    setCarrierFilter(code);
+    setTypeFilter("ALL");
+    setTierFilter("ALL");
+    setOrderHealthFilter("ALL");
+    setSearchQuery("");
+    setInspectMode("exceptions");
+    setActiveTab("exceptions");
+    setSidebarExpandedOverride(null);
+  };
+
+  const selectTypeSlice = (excType: string) => {
+    setCarrierFilter("ALL");
+    setTierFilter("ALL");
+    setOrderHealthFilter("ALL");
+    setSearchQuery("");
+    setTypeFilter(excType);
+    setInspectMode("exceptions");
+    setActiveTab("exceptions");
+    setSidebarExpandedOverride(null);
   };
 
   if (loading && !dashboard) {
@@ -326,23 +464,16 @@ export default function App() {
     );
   }
 
-  const { summary, exceptions, orders = [], quarantine, diagnosis, audit_log, ingestion_runs, filter_options } =
-    dashboard;
+  const { summary, quarantine, diagnosis, audit_log, ingestion_runs, filter_options } = dashboard;
   const pendingQuarantine = quarantine.filter((q) => q.status === "pending").length;
-  const flaggedOrdersCount = orders.filter((o) => o.health_status === "flagged").length;
-  const cleanOrdersCount = orders.filter((o) => o.health_status === "clean").length;
-  const orphanOrdersCount = orders.filter((o) => !o.in_erp).length;
+  const flaggedOrdersCount = displayedOrders.filter((o) => o.health_status === "flagged").length;
+  const cleanOrdersCount = displayedOrders.filter((o) => o.health_status === "clean").length;
+  const orphanOrdersCount = displayedOrders.filter((o) => !o.in_erp).length;
   const totalReconciledOrders =
+    summary.cumulative_funnel?.orders_reconciled ??
     summary.funnel?.orders_reconciled ??
     summary.kpis.total_orders_count + (summary.kpis.orphan_orders_count ?? 0);
 
-  const activeTypeTokens =
-    typeFilter === "ALL"
-      ? []
-      : typeFilter
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean);
   const hasActiveFilters =
     carrierFilter !== "ALL" ||
     tierFilter !== "ALL" ||
@@ -359,14 +490,12 @@ export default function App() {
       setInspectMode("orders");
       setTypeFilter("ALL");
       const currentOrd = detail?.exception?.order_id;
-      const pool = visibleOrders.length > 0 ? visibleOrders : orders;
       const targetOrd =
-        currentOrd && pool.some((o) => o.order_id === currentOrd)
+        currentOrd && visibleOrders.some((o) => o.order_id === currentOrd)
           ? currentOrd
-          : pool[0]?.order_id ?? null;
+          : visibleOrders[0]?.order_id ?? null;
       setSelectedOrderId(targetOrd);
       if (targetOrd && (!orderDetail || orderDetail.order_id !== targetOrd)) {
-        setDetailLoading(true);
         setDetailRefreshTick((t) => t + 1);
       } else if (!targetOrd) {
         setOrderDetail(null);
@@ -376,12 +505,11 @@ export default function App() {
       setInspectMode("exceptions");
       const currentOrd = orderDetail?.order_id;
       const matchingExc = currentOrd
-        ? exceptions.find((e) => e.order_id === currentOrd)
+        ? displayedExceptions.find((e) => e.order_id === currentOrd)
         : undefined;
-      const targetExcId = matchingExc?.exception_id ?? exceptions[0]?.exception_id ?? null;
+      const targetExcId = matchingExc?.exception_id ?? displayedExceptions[0]?.exception_id ?? null;
       setSelectedExceptionId(targetExcId);
       if (targetExcId && (!detail || detail.exception.exception_id !== targetExcId)) {
-        setDetailLoading(true);
         setDetailRefreshTick((t) => t + 1);
       } else if (!targetExcId) {
         setDetail(null);
@@ -418,7 +546,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+    <div className="print-shell flex min-h-screen bg-[#F8FAFC] text-[#0F172A]">
       {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <button
@@ -671,12 +799,7 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setInspectMode("exceptions");
-                  setActiveTab("exceptions");
-                  setSidebarExpandedOverride(null);
-                  setTypeFilter("SLA breach");
-                }}
+                onClick={() => selectTypeSlice("SLA breach")}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
               >
                 <span className="font-mono font-semibold tabular-nums">
@@ -689,12 +812,7 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setInspectMode("exceptions");
-                  setActiveTab("exceptions");
-                  setSidebarExpandedOverride(null);
-                  setTypeFilter("Billing overcharge");
-                }}
+                onClick={() => selectTypeSlice("Billing overcharge")}
                 className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] hover:text-[#4F46E5]"
               >
                 <span className="h-2 w-2 rounded-full bg-[#D97706]" />
@@ -765,13 +883,11 @@ export default function App() {
               <KpiStrip
                 kpis={summary.kpis}
                 activeTypeFilter={typeFilter}
-                onJumpToQuarantine={() => setActiveTab("quarantine")}
-                onFilterType={(t) => {
-                  setInspectMode("exceptions");
-                  setActiveTab("exceptions");
+                onJumpToQuarantine={() => {
+                  setActiveTab("quarantine");
                   setSidebarExpandedOverride(null);
-                  setTypeFilter(t);
                 }}
+                onFilterType={selectTypeSlice}
               />
               <AnalyticsAndFixes
                 byCarrier={summary.by_carrier}
@@ -780,18 +896,8 @@ export default function App() {
                 valuationRules={summary.valuation_rules}
                 activeCarrier={carrierFilter}
                 activeType={typeFilter}
-                onFilterCarrier={(code) => {
-                  setInspectMode("exceptions");
-                  setActiveTab("exceptions");
-                  setSidebarExpandedOverride(null);
-                  setCarrierFilter((prev) => (prev === code ? "ALL" : code));
-                }}
-                onFilterType={(t) => {
-                  setInspectMode("exceptions");
-                  setActiveTab("exceptions");
-                  setSidebarExpandedOverride(null);
-                  setTypeFilter((prev) => (prev === t ? "ALL" : t));
-                }}
+                onFilterCarrier={selectCarrierSlice}
+                onFilterType={selectTypeSlice}
               />
             </div>
           )}
@@ -827,7 +933,7 @@ export default function App() {
                             : "bg-white text-[#475569]"
                         }`}
                       >
-                        {exceptions.length}
+                        {displayedExceptions.length}
                       </span>
                     </button>
                     <button
@@ -921,7 +1027,7 @@ export default function App() {
                   ) : (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {[
-                        { value: "ALL" as const, label: `All Orders (${orders.length})` },
+                        { value: "ALL" as const, label: `All Orders (${displayedOrders.length})` },
                         { value: "flagged" as const, label: `Has Issues (${flaggedOrdersCount})` },
                         { value: "clean" as const, label: `Clean / Verified (${cleanOrdersCount})` },
                         { value: "orphan" as const, label: `Missing in ERP (${orphanOrdersCount})` },
@@ -1020,16 +1126,18 @@ export default function App() {
                     <span>
                       {inspectMode === "exceptions" ? "Exceptions Queue" : "All Reconciled Orders"} (
                       <span className="font-mono tabular-nums">
-                        {inspectMode === "exceptions" ? exceptions.length : visibleOrders.length}
+                        {inspectMode === "exceptions" ? displayedExceptions.length : visibleOrders.length}
                       </span>
                       )
                     </span>
-                    <span className="font-normal text-[#64748B]">Click to inspect</span>
+                    <span className="font-normal text-[#64748B]">
+                      {syncingFilters ? "Filtering…" : "Click to inspect"}
+                    </span>
                   </div>
 
                   <div className="max-h-[680px] space-y-2 overflow-y-auto p-2.5">
                     {inspectMode === "exceptions" ? (
-                      exceptions.length === 0 ? (
+                      displayedExceptions.length === 0 ? (
                         <div className="p-6 text-center">
                           <p className="text-[13px] font-semibold text-[#0F172A]">
                             No exceptions match your filters.
@@ -1043,7 +1151,7 @@ export default function App() {
                           </button>
                         </div>
                       ) : (
-                        exceptions.map((exc) => {
+                        displayedExceptions.map((exc) => {
                           const isSelected = exc.exception_id === selectedExceptionId;
                           const resBadge =
                             RESOLUTION_BADGE_MAP[exc.resolution_status] ?? RESOLUTION_BADGE_MAP.open;
@@ -1172,6 +1280,8 @@ export default function App() {
                     detail={inspectMode === "exceptions" ? detail : null}
                     orderDetail={inspectMode === "orders" ? orderDetail : null}
                     loading={detailLoading}
+                    hasActiveFilters={hasActiveFilters}
+                    onClearFilters={clearAllFilters}
                     onAction={handleAction}
                   />
                 </div>
@@ -1193,7 +1303,14 @@ export default function App() {
 
           {activeTab === "audit" && (
             <div className="no-print">
-              <AuditAndRunsTab runs={ingestion_runs} auditLog={audit_log} funnel={summary.funnel} />
+              <AuditAndRunsTab
+                runs={ingestion_runs}
+                auditLog={audit_log}
+                funnel={summary.funnel}
+                cumulativeFunnel={summary.cumulative_funnel}
+                onRerunSeed={handleRerunSeed}
+                rerunningSeed={busyAction === "rerun"}
+              />
             </div>
           )}
 

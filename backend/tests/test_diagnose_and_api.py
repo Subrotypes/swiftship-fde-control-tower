@@ -141,12 +141,28 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert r_ord_flag.json()["health_status"] == "flagged"
     assert len(r_ord_flag.json()["exceptions"]) >= 1
 
-    # 2. Filters work cleanly
+    # 2. Filters work cleanly (single-type, zero-match cross-filter, and multi-type Fix #1 slice)
     r_filt = client.get("/api/dashboard", params={"carrier": "APEX_FREIGHT", "exception_type": "Billing overcharge"})
     assert r_filt.status_code == 200
     for exc in r_filt.json()["exceptions"]:
         assert exc["carrier_code"] == "APEX_FREIGHT"
         assert exc["exception_type"] == "Billing overcharge"
+
+    r_swift_sla = client.get("/api/dashboard", params={"carrier": "SWIFTLINE_CARGO", "exception_type": "SLA breach"})
+    assert r_swift_sla.status_code == 200
+    assert len(r_swift_sla.json()["exceptions"]) == 0
+
+    r_swift_bill = client.get("/api/dashboard", params={"carrier": "SWIFTLINE_CARGO", "exception_type": "Billing overcharge"})
+    assert r_swift_bill.status_code == 200
+    swift_bill = r_swift_bill.json()["exceptions"]
+    assert len(swift_bill) == 2
+    assert all(e["carrier_code"] == "SWIFTLINE_CARGO" and e["exception_type"] == "Billing overcharge" for e in swift_bill)
+
+    r_fix1 = client.get("/api/dashboard", params={"exception_type": "SLA breach,Stalled shipment"})
+    assert r_fix1.status_code == 200
+    fix1_excs = r_fix1.json()["exceptions"]
+    assert len(fix1_excs) == 16
+    assert all(e["exception_type"] in {"SLA breach", "Stalled shipment"} for e in fix1_excs)
 
     # 3. Side-by-side detail
     first_exc_id = dash["exceptions"][0]["exception_id"]
@@ -249,12 +265,26 @@ def test_fastapi_end_to_end_and_stretch_workflows(tmp_path: Path, monkeypatch):
     assert round(sum(t["total_usd"] for t in s_rep["by_exception_type"]), 2) == s_rep["kpis"]["total_at_risk_usd"]
     assert round(sum(f["savings_usd"] for f in s_rep["top_3_fixes"]), 2) == s_rep["kpis"]["total_at_risk_usd"]
 
-    # 7. Grounding API check & CSV Export & Reset
+    # 7. Grounding API check, Idempotency Rerun, Clean CSV Export & Reset
     r_grd = client.post("/api/grounding/verify", json={"text": "Order ORD-99999 costs $123,456.00"})
     assert r_grd.status_code == 200 and r_grd.json()["passed"] is False
 
+    r_rerun = client.post("/api/rerun-seed")
+    assert r_rerun.status_code == 200
+    rr = r_rerun.json()
+    assert rr["added"] == {"erp": 0, "tracking": 0, "billing": 0, "new_quarantined": 0}
+    assert rr["risk_delta_usd"] == 0.0
+    assert rr["duplicates_skipped"]["total"] >= 350
+    cf_rr = rr["summary"]["cumulative_funnel"]
+    for feed in ("erp", "tracking", "billing"):
+        b = cf_rr[feed]
+        assert b["raw_received"] == b["loaded"] + b["duplicates"] + b["active_quarantine"]
+
     r_csv = client.get("/api/export/exceptions.csv")
     assert r_csv.status_code == 200 and "exception_id" in r_csv.text
+    assert "INR INR" not in r_csv.text
+    assert "event(s)" not in r_csv.text
+    assert "INR 125,000" in r_csv.text
 
     r_rst = client.post("/api/reset")
     assert r_rst.status_code == 200

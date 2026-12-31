@@ -29,6 +29,7 @@ from swiftship.pipeline import (
     get_exception_detail,
     get_order_detail,
     list_orders_summary,
+    rerun_seed,
     reset_to_seed,
     simulate_dirty_feed,
 )
@@ -234,6 +235,18 @@ async def run_reset() -> dict[str, Any]:
     res = reset_to_seed()
     await _persist_if_blob()
     return {"ok": True, **res}
+
+
+@app.post("/api/rerun-seed")
+async def run_seed_idempotency() -> dict[str, Any]:
+    await _ensure_state_loaded()
+    conn = get_connection()
+    try:
+        res = rerun_seed(conn)
+    finally:
+        conn.close()
+    await _persist_if_blob()
+    return res
 
 
 @app.post("/api/grounding/verify")

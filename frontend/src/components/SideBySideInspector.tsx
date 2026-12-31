@@ -25,11 +25,23 @@ interface SideBySideInspectorProps {
   detail: ExceptionDetailPayload | null;
   orderDetail?: OrderDetailPayload | null;
   loading: boolean;
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
   onAction: (
     exceptionId: string,
     action: "Approve Dispute" | "Mark Resolved" | "Escalate" | "Reopen",
     note: string
   ) => Promise<void>;
+}
+
+function formatRawMoney(rawCurrency: string, rawAmount: string): string {
+  const ccy = String(rawCurrency || "USD").trim().toUpperCase() || "USD";
+  let amt = String(rawAmount || "").trim();
+  const leadingCcy = /^(?:US\$|RS\.?|INR|USD|EUR|GBP|CAD|\$|€|£|₹)\s*/i;
+  while (leadingCcy.test(amt)) {
+    amt = amt.replace(leadingCcy, "").trim();
+  }
+  return amt ? `${ccy} ${amt}` : ccy;
 }
 
 const RECOMMENDED_ACTION_MAP: Record<string, string> = {
@@ -47,6 +59,8 @@ export function SideBySideInspector({
   detail,
   orderDetail = null,
   loading,
+  hasActiveFilters = false,
+  onClearFilters,
   onAction,
 }: SideBySideInspectorProps) {
   const [note, setNote] = useState("");
@@ -90,10 +104,23 @@ export function SideBySideInspector({
         <div className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
           <Database className="h-5 w-5" />
         </div>
-        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">Select an item from the queue</h3>
+        <h3 className="mt-3 text-[15px] font-semibold text-[#0F172A]">
+          {hasActiveFilters ? "No exceptions match the current filters" : "Select an item from the queue"}
+        </h3>
         <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-[#64748B]">
-          Compare the original ERP order, chronological tracking events, and carrier billing ledger side by side.
+          {hasActiveFilters
+            ? "Adjust the carrier, tier, or exception-type pills above, or reset filters to inspect all open exceptions."
+            : "Compare the original ERP order, chronological tracking events, and carrier billing ledger side by side."}
         </p>
+        {hasActiveFilters && onClearFilters && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="mt-4 rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
     );
   }
@@ -331,7 +358,7 @@ export function SideBySideInspector({
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
           {/* Panel 1: ERP Order */}
           <article className="flex h-full min-w-0 flex-col gap-3 rounded-[10px] border border-[#E2E8F0] bg-white p-3.5">
-            <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+            <header className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#E2E8F0] pb-2.5">
               <div className="min-w-0">
                 <h3 className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-[#0F172A]">
                   <Database className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
@@ -341,7 +368,7 @@ export function SideBySideInspector({
                   {orderId}
                 </span>
               </div>
-              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#475569]">
+              <span className="shrink-0 rounded-[6px] bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#475569]">
                 Promise
               </span>
             </header>
@@ -407,7 +434,7 @@ export function SideBySideInspector({
                       : "border-[#E2E8F0] bg-[#F8FAFC]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span
                       className={`text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase ${
                         isSlaBreach || isStalled
@@ -691,7 +718,7 @@ export function SideBySideInspector({
                         <span className="whitespace-nowrap">
                           Raw:{" "}
                           <span className="font-mono font-medium whitespace-nowrap text-[#0F172A] tabular-nums">
-                            {inv.raw_currency} {inv.raw_amount}
+                            {formatRawMoney(inv.raw_currency, inv.raw_amount)}
                           </span>{" "}
                           <span className="font-mono whitespace-nowrap tabular-nums">(FX {inv.fx_rate_used})</span>
                         </span>

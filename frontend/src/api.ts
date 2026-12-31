@@ -19,27 +19,36 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function fetchDashboard(filters?: {
-  carrier?: string;
-  tier?: string;
-  exception_type?: string;
-  search?: string;
-}): Promise<DashboardPayload> {
+export async function fetchDashboard(
+  filters?: {
+    carrier?: string;
+    tier?: string;
+    exception_type?: string;
+    search?: string;
+  },
+  signal?: AbortSignal
+): Promise<DashboardPayload> {
   const params = new URLSearchParams();
   if (filters?.carrier && filters.carrier !== "ALL") params.set("carrier", filters.carrier);
   if (filters?.tier && filters.tier !== "ALL") params.set("tier", filters.tier);
   if (filters?.exception_type && filters.exception_type !== "ALL") params.set("exception_type", filters.exception_type);
   if (filters?.search?.trim()) params.set("search", filters.search.trim());
   const qs = params.toString();
-  return apiFetch<DashboardPayload>(`/api/dashboard${qs ? `?${qs}` : ""}`);
+  return apiFetch<DashboardPayload>(`/api/dashboard${qs ? `?${qs}` : ""}`, { signal });
 }
 
-export async function fetchExceptionDetail(exceptionId: string): Promise<ExceptionDetailPayload> {
-  return apiFetch<ExceptionDetailPayload>(`/api/exceptions/${encodeURIComponent(exceptionId)}`);
+export async function fetchExceptionDetail(
+  exceptionId: string,
+  signal?: AbortSignal
+): Promise<ExceptionDetailPayload> {
+  return apiFetch<ExceptionDetailPayload>(`/api/exceptions/${encodeURIComponent(exceptionId)}`, { signal });
 }
 
-export async function fetchOrderDetail(orderId: string): Promise<OrderDetailPayload> {
-  return apiFetch<OrderDetailPayload>(`/api/orders/${encodeURIComponent(orderId)}`);
+export async function fetchOrderDetail(
+  orderId: string,
+  signal?: AbortSignal
+): Promise<OrderDetailPayload> {
+  return apiFetch<OrderDetailPayload>(`/api/orders/${encodeURIComponent(orderId)}`, { signal });
 }
 
 export async function postExceptionAction(
@@ -87,6 +96,18 @@ export async function simulateDirtyFeed(): Promise<{
 
 export async function resetBaseline(): Promise<{ ok: boolean }> {
   return apiFetch(`/api/reset`, { method: "POST" });
+}
+
+export async function rerunSeed(): Promise<{
+  ok: boolean;
+  batch_label: string;
+  added: { erp: number; tracking: number; billing: number; new_quarantined: number };
+  duplicates_skipped: { erp: number; tracking: number; billing: number; total: number };
+  total_at_risk_before_usd: number;
+  total_at_risk_after_usd: number;
+  risk_delta_usd: number;
+}> {
+  return apiFetch(`/api/rerun-seed`, { method: "POST" });
 }
 
 export async function verifyGroundingText(text: string): Promise<GroundingResult> {
