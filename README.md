@@ -19,9 +19,9 @@ Connecting three broken B2B logistics systems (**ERP Order Exports**, **Carrier 
 - **Quarantined Records:** **`9`** isolated cleanly with exact failure reasons
 
 ### Top 3 Highest-Value Fixes (Ranked by Code)
-1. **#1 — 24h Hub Rescue & Enterprise SLA Routing (Veloce Express):** **`$10,143.30`** (`16` exceptions)
-2. **#2 — Pre-Pay Invoice Audit & Duplicate Block (Led by Apex Freight):** **`$8,987.20`** (`13` invoices)
-3. **#3 — ERP Order-ID Validation & Status Sync Gate:** **`$2,868.40`** (`7` exceptions)
+1. **#1 — 24-Hour Proactive Hub Rescue & SLA Routing (Led by Veloce Express, 3 carriers):** **`$10,143.30`** (`16` exceptions)
+2. **#2 — Block Carrier Overcharges, FX Padding & Duplicate Invoices (Led by Apex Freight):** **`$8,987.20`** (`13` invoices)
+3. **#3 — Enforce ERP Order-ID Validation & Status Sync Gate:** **`$2,868.40`** (`7` exceptions)
 
 ---
 
@@ -71,7 +71,7 @@ ANT_BOX_FDE_PROJECT/
 │   │   ├── grounding.py            # Grounding guard checking all IDs & $ figures + template fallback
 │   │   ├── pipeline.py             # Orchestrator, dirty feed simulator, ops actions, dashboard payloads
 │   │   └── cli.py                  # CLI: `python -m swiftship.cli run|reset|report`
-│   └── tests/                      # 12 automated pytest tests
+│   └── tests/                      # 19 automated pytest tests
 ├── frontend/                       # React + TypeScript + Vite + Tailwind + Recharts UI
 ├── CUSTOMER_HANDOVER.md            # Part D executive handover pack
 └── vercel.json                     # Vercel Services deployment config (frontend + FastAPI backend)
