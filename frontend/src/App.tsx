@@ -637,21 +637,21 @@ export default function App() {
   };
 
   return (
-    <div className="print-shell flex min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+    <div className="print-shell flex min-h-screen bg-[#F8FAFC] text-[#0F172A] print:m-0 print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white print:p-0">
       {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <button
           type="button"
           aria-label="Close navigation menu"
           onClick={() => setMobileSidebarOpen(false)}
-          className="no-print fixed inset-0 z-40 bg-[#0B1120]/50 lg:hidden"
+          className="no-print print:hidden fixed inset-0 z-40 bg-[#0B1120]/50 lg:hidden"
         />
       )}
 
       {/* Left Obsidian Sidebar (auto-collapses to 64px icon rail on Exceptions & Inspector; 220px elsewhere) */}
       <aside
         aria-label="Primary Sidebar"
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-all duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:transform-none ${
+        className={`no-print print:hidden fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col justify-between border-r border-[#1E293B] bg-[#0B1120] text-[#F8FAFC] transition-all duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:transform-none ${
           isSidebarCollapsed ? "lg:w-[64px]" : "lg:w-[220px]"
         } ${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
@@ -804,9 +804,9 @@ export default function App() {
       </aside>
 
       {/* Main Workspace Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col print:m-0 print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white print:p-0">
         {/* Slim 56px Top Bar */}
-        <header className="no-print sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 sm:px-6">
+        <header className="no-print print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -869,7 +869,7 @@ export default function App() {
 
         {/* Compact 40px Live Summary Ribbon (Shown on ALL non-Overview tabs) */}
         {activeTab !== "overview" && (
-          <div className="no-print flex min-h-[40px] flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F1F5F9] px-4 py-2 text-[12px] sm:px-6">
+          <div className="no-print print:hidden flex min-h-[40px] flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F1F5F9] px-4 py-2 text-[12px] sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -936,11 +936,15 @@ export default function App() {
         )}
 
         {/* Main Workspace Canvas */}
-        <main className={`flex-1 ${activeTab === "exceptions" ? "p-4 sm:px-5 sm:py-4" : "p-4 sm:p-6"}`}>
+        <main
+          className={`flex-1 ${
+            activeTab === "exceptions" ? "p-4 sm:px-5 sm:py-4" : "p-4 sm:p-6"
+          } print:m-0 print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white print:p-0`}
+        >
           {/* Live Feedback Banner */}
           {banner && (
             <div
-              className={`no-print mb-5 flex items-center justify-between gap-3 rounded-[8px] border px-4 py-2.5 text-[13px] font-medium ${
+              className={`no-print print:hidden mb-5 flex items-center justify-between gap-3 rounded-[8px] border px-4 py-2.5 text-[13px] font-medium ${
                 banner.kind === "success"
                   ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
                   : banner.kind === "error"
@@ -970,7 +974,7 @@ export default function App() {
 
           {/* Tab 1: Overview & Fixes (Full 4-KPI Strip + 2-Col Analytics + 3-Col Fixes) */}
           {activeTab === "overview" && (
-            <div className="no-print flex flex-col gap-5">
+            <div className="no-print print:hidden flex flex-col gap-5">
               <KpiStrip
                 kpis={summary.kpis}
                 activeTypeFilter={typeFilter}

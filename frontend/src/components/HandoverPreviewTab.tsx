@@ -70,9 +70,9 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
     cumulative_funnel?.orders_reconciled ?? funnel?.orders_reconciled ?? erpLoaded + orphanOrderCount;
 
   return (
-    <div className="print-sheet mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8">
+    <div className="print-sheet handover-print-root mx-auto max-w-[900px] space-y-6 rounded-[10px] border border-[#E2E8F0] bg-white p-6 md:p-8 print:m-0 print:max-w-full print:space-y-3 print:rounded-none print:border-0 print:p-0">
       {/* Executive Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-6 print:flex-nowrap print:pb-3">
         <div>
           <span className="inline-flex items-center rounded-[6px] border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#4F46E5]">
             EXECUTIVE HANDOVER BRIEF · CUSTOMER_HANDOVER.md
@@ -89,7 +89,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           <button
             type="button"
             onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC]"
+            className="no-print print:hidden inline-flex items-center gap-1.5 rounded-[6px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#F8FAFC]"
           >
             <Printer className="h-4 w-4 text-[#4F46E5]" />
             <span>Print / Save PDF</span>
@@ -159,7 +159,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           ):
         </p>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 print:grid-cols-2 print:gap-2.5">
           <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               By Problem Category ({categorySumCount} issues)
@@ -209,7 +209,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-3 print:grid-cols-3 print:gap-2.5">
           {top_3_fixes.map((f) => (
             <div key={f.key} className="print-card rounded-[8px] border border-[#E2E8F0] bg-white p-4">
               <div className="flex items-center justify-between font-mono text-[12px] font-semibold text-[#64748B] tabular-nums">
@@ -227,7 +227,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
       </section>
 
       {/* 2. Day 1 vs Weeks 2-4 */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 print:grid-cols-2 print:gap-2.5">
         <div className="print-card rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5]/40 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#065F46]">
             <CheckCircle2 className="h-4 w-4 text-[#059669]" />
@@ -255,7 +255,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
       </section>
 
       {/* 3. Ops Runbook & 4. 30-Day KPIs */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 print:grid-cols-2 print:gap-2.5">
         <div className="print-card rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold text-[#0F172A]">
             <ClipboardList className="h-4 w-4 text-[#D97706]" />
