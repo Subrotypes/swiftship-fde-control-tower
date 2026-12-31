@@ -19,7 +19,7 @@ Connecting three broken B2B logistics systems (**ERP Order Exports**, **Carrier 
 - **Quarantined Records:** **`9`** isolated cleanly with exact failure reasons
 
 ### Top 3 Highest-Value Fixes (Ranked by Code)
-1. **#1 — 24-Hour Proactive Hub Rescue & SLA Routing (Led by Veloce Express, 3 carriers):** **`$10,143.30`** (`16` exceptions)
+1. **#1 — 24-Hour Proactive Hub Rescue & SLA Routing (Led by Veloce Express):** **`$10,143.30`** (`16` exceptions)
 2. **#2 — Block Carrier Overcharges, FX Padding & Duplicate Invoices (Led by Apex Freight):** **`$8,987.20`** (`13` invoices)
 3. **#3 — Enforce ERP Order-ID Validation & Status Sync Gate:** **`$2,868.40`** (`7` exceptions)
 

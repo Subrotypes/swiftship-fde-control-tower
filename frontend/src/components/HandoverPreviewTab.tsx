@@ -81,7 +81,7 @@ export function HandoverPreviewTab({ summary, runs = [] }: HandoverPreviewTabPro
             SwiftShip Logistics — 30-Day Revenue &amp; SLA Recovery Plan
           </h2>
           <p className="mt-1 text-[13px] text-[#64748B]">
-            Prepared for VP of Operations · Plain-English action plan backed by verified SQLite reconciliation
+            Prepared for VP of Operations · Plain-English action plan backed by verified 3-system reconciliation
           </p>
         </div>
 
